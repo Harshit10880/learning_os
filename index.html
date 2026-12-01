@@ -121,6 +121,8 @@
   // or enter (every later login) an app password before the app opens.
   // 'los_pw_ok' holds the uid whose password was verified; cleared on sign-out.
   const OWNER_EMAIL = 'owner@gmail.com';
+  const ADMIN_EMAIL = 'chatgpt.new.user32@gmail.com';
+  window._ADMIN_EMAIL = ADMIN_EMAIL;
   window._googleBtnHtml = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="vertical-align:-3px;margin-right:10px;"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google';
   const pwVerified = uid => { try { return localStorage.getItem('los_pw_ok') === uid; } catch (e) { return false; } };
   // Local calendar day of the last password login ('los_pw_day'). A different day means
@@ -147,9 +149,11 @@
     }
 
     if (user) {
+      const emailLower = (user.email || '').toLowerCase();
       const isGoogle = user.providerData.some(p => p.providerId === 'google.com');
-      const isOwner  = user.email === OWNER_EMAIL && !isGoogle;
-      if (!isOwner && !isGoogle) {
+      const isOwner  = emailLower === OWNER_EMAIL && !isGoogle;
+      const isAdminEmailPass = emailLower === ADMIN_EMAIL && !isGoogle;
+      if (!isOwner && !isAdminEmailPass && !isGoogle) {
         // Old email/password-only account — students must now use Google
         window._pendingAuthError = 'app/google-required';
         auth.signOut();
@@ -631,6 +635,132 @@ input, textarea, select { font-family: inherit; outline: none; }
   #owner-sidebar.open { transform: translateX(0); box-shadow: 4px 0 20px rgba(0,0,0,0.5); }
   #owner-main { padding: 18px 16px; }
   .owner-overview-row { flex-wrap: wrap; }
+}
+
+/* ===================== ADMIN DASHBOARD ===================== */
+#admin-panel { display: none; height: 100vh; flex-direction: column; background: var(--bg); }
+#admin-panel.visible { display: flex; }
+.admin-tag {
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 1.2px;
+  background: rgba(94, 156, 208, 0.18); color: var(--accent3);
+  border: 1px solid rgba(94, 156, 208, 0.35); padding: 2px 9px; border-radius: 99px;
+  margin-left: 8px; vertical-align: middle; -webkit-text-fill-color: var(--accent3);
+}
+#admin-topbar {
+  height: 56px; background: var(--bg2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 22px; gap: 14px; flex-shrink: 0;
+}
+.admin-email-chip {
+  font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted);
+  background: var(--bg3); border: 1px solid var(--line); padding: 4px 10px; border-radius: 99px;
+}
+#admin-main { flex: 1; overflow-y: auto; padding: 28px 28px 56px; max-width: 1380px; width: 100%; margin: 0 auto; }
+.admin-kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 22px;
+}
+.admin-toolbar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;
+}
+.admin-toolbar input, .admin-toolbar select {
+  padding: 9px 13px; background: var(--bg3); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text); font-size: 0.84rem; outline: none;
+}
+.admin-toolbar input { flex: 1; min-width: 220px; }
+.admin-toolbar input:focus, .admin-toolbar select:focus { border-color: var(--accent); }
+.admin-count-pill {
+  font-size: 0.76rem; font-weight: 600; color: var(--accent3);
+  background: rgba(94, 156, 208, 0.14); border: 1px solid rgba(94, 156, 208, 0.28);
+  padding: 5px 12px; border-radius: 99px; white-space: nowrap;
+}
+.admin-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.admin-table { width: 100%; border-collapse: collapse; min-width: 820px; text-align: left; }
+.admin-table th {
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.9px; color: var(--muted2);
+  font-weight: 600; padding: 13px 16px; border-bottom: 1px solid var(--border); background: var(--bg2);
+  white-space: nowrap;
+}
+.admin-table td {
+  padding: 13px 16px; border-bottom: 1px solid var(--line-soft);
+  font-size: 0.84rem; color: var(--text); vertical-align: middle;
+}
+.admin-table tbody tr { cursor: pointer; transition: background 0.15s ease; }
+.admin-table tbody tr:hover { background: var(--surface2); }
+.admin-table tbody tr:last-child td { border-bottom: none; }
+.admin-stu-cell { display: flex; align-items: center; gap: 11px; }
+.admin-stu-avatar {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.78rem; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+}
+.admin-stu-name { font-weight: 600; color: var(--text-bright); display: flex; align-items: center; gap: 6px; }
+.admin-stu-email { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.admin-dot-today { width: 7px; height: 7px; border-radius: 50%; background: var(--success); display: inline-block; box-shadow: 0 0 6px var(--success); }
+.admin-prog-cell { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+.admin-prog-track { flex: 1; height: 6px; background: var(--bg2); border-radius: 99px; overflow: hidden; }
+.admin-prog-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--brand), var(--accent2)); }
+.admin-xp-pill {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; font-weight: 600;
+  padding: 3px 9px; border-radius: 99px; background: rgba(94, 156, 208, 0.13);
+  border: 1px solid rgba(94, 156, 208, 0.25); color: var(--accent3); white-space: nowrap;
+}
+
+/* Student Detail Pop-Up Modal */
+#admin-student-modal .modal.admin-modal-lg {
+  max-width: 1140px; width: 96vw; max-height: 92vh;
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+}
+.admin-modal-head {
+  padding: 18px 24px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  background: var(--bg2); flex-shrink: 0; flex-wrap: wrap;
+}
+.admin-modal-stu-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.admin-modal-avatar {
+  width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.05rem; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, var(--brand), var(--accent2));
+}
+.admin-modal-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-modal-tabs {
+  display: flex; align-items: center; gap: 6px; padding: 10px 24px;
+  border-bottom: 1px solid var(--line); background: var(--bg2);
+  overflow-x: auto; flex-shrink: 0;
+}
+.admin-tab-btn {
+  padding: 7px 13px; border-radius: 99px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font-size: 0.8rem; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
+}
+.admin-tab-btn:hover { background: var(--surface2); color: var(--text-bright); }
+.admin-tab-btn.active {
+  background: rgba(94, 156, 208, 0.16); color: var(--accent3);
+  border-color: rgba(94, 156, 208, 0.35);
+}
+.admin-modal-body { flex: 1; overflow-y: auto; padding: 22px 24px 32px; }
+.admin-tab-pane { display: none; }
+.admin-tab-pane.active { display: block; }
+.admin-subject-card {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 14px;
+}
+.admin-topics-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 12px;
+}
+.admin-topic-chip {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line-soft);
+  font-size: 0.78rem; color: var(--text);
+}
+.admin-topic-chip.done { border-color: rgba(74, 158, 107, 0.35); color: var(--success-text); }
+@media (max-width: 720px) {
+  #admin-topbar { padding: 0 14px; }
+  .admin-email-chip { display: none; }
+  #admin-main { padding: 16px 14px 40px; }
+  .admin-modal-head { padding: 14px 16px; }
+  .admin-modal-tabs { padding: 8px 16px; }
+  .admin-modal-body { padding: 16px 16px 24px; }
 }
 
 /* Top bar */
@@ -3394,6 +3524,19 @@ kbd.k {
           <span style="color:rgba(255,255,255,0.55);font-weight:600;">Returning?</span> Pick your account and enter your password — your data syncs from the cloud ☁️
         </div>
 
+        <details class="login-owner" id="login-admin-details">
+          <summary>Admin sign-in</summary>
+          <div class="form-group" style="margin-top:14px;">
+            <label>Admin email</label>
+            <input type="email" id="admin-login-email" placeholder="Admin email" autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="admin-login-password" placeholder="Admin password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAdminLogin()">
+          </div>
+          <button class="btn-primary" onclick="doAdminLogin()" id="admin-login-btn">Sign in as Admin</button>
+        </details>
+
         <details class="login-owner">
           <summary>Owner sign-in</summary>
           <div class="form-group" style="margin-top:14px;">
@@ -4865,6 +5008,483 @@ kbd.k {
   </div>
 </div>
 <!-- /owner-panel -->
+
+<!-- ============ ADMIN PANEL ============ -->
+<div id="admin-panel">
+  <div id="admin-topbar">
+    <div class="topbar-logo" style="display:flex;align-items:center;gap:8px;">
+      <svg width="120" height="28" viewBox="0 0 120 28" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(94, 156, 208,0.2)" stroke-width="2"/>
+        <circle cx="14" cy="14" r="11" fill="none" stroke="#5e9cd0" stroke-width="2.5" stroke-dasharray="52 18" stroke-linecap="round" transform="rotate(-90 14 14)"/>
+        <circle cx="14" cy="14" r="11" fill="none" stroke="#4a92a6" stroke-width="2.5" stroke-dasharray="12 58" stroke-linecap="round" transform="rotate(136 14 14)"/>
+        <rect x="8"  y="17" width="3" height="5" rx="1" fill="rgba(94, 156, 208,0.5)"/>
+        <rect x="12" y="13" width="3" height="9" rx="1" fill="rgba(94, 156, 208,0.75)"/>
+        <rect x="16" y="9"  width="3" height="13" rx="1" fill="#5e9cd0"/>
+        <polyline points="16.5,13 18,15 21,10" fill="none" stroke="#5e9cd0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="14" cy="3" r="2" fill="#5e9cd0"/>
+        <text x="30" y="18" font-family="'IBM Plex Sans','Segoe UI',system-ui,sans-serif" font-size="15" font-weight="800" fill="#ffffff" letter-spacing="-0.3">Learn<tspan fill="#5e9cd0">OS</tspan></text>
+      </svg>
+      <span class="admin-tag">ADMIN</span>
+    </div>
+    <div class="topbar-right">
+      <span class="admin-email-chip" id="admin-email-chip">chatgpt.new.user32@gmail.com</span>
+      <button class="btn-secondary" style="padding:6px 12px;font-size:0.78rem;" onclick="refreshAdminDashboard()">↻ Refresh</button>
+      <button class="topbar-btn" onclick="cycleTheme()" title="Switch theme" aria-label="Switch theme">
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <div class="topbar-time" id="admin-topbar-time">--:--:--</div>
+      <button class="btn-logout" onclick="adminLogout()">Log out</button>
+    </div>
+  </div>
+
+  <div id="admin-main">
+    <div class="page-header" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div class="page-title">Admin Dashboard</div>
+        <div class="page-sub">All students who logged in with their email ID — click any student row to inspect full user data</div>
+      </div>
+    </div>
+
+    <div class="admin-kpi-grid" id="admin-summary-stats"></div>
+
+    <div class="card">
+      <div class="admin-toolbar">
+        <input type="text" id="admin-student-search" placeholder="Search students by name or email ID…" oninput="renderAdminStudentsTable()">
+        <select id="admin-status-filter" onchange="renderAdminStudentsTable()">
+          <option value="all">All Logged-In Students</option>
+          <option value="today">Logged In Today</option>
+          <option value="active">Has Study Activity</option>
+        </select>
+        <select id="admin-student-sort" onchange="renderAdminStudentsTable()">
+          <option value="lastLogin">Sort: Last Login (Newest)</option>
+          <option value="name">Sort: Name (A–Z)</option>
+          <option value="xp">Sort: XP (Highest)</option>
+          <option value="progress">Sort: Progress (Highest)</option>
+          <option value="study">Sort: Study Time (Highest)</option>
+        </select>
+        <span class="admin-count-pill" id="admin-student-count">0 students</span>
+      </div>
+
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Student Name</th>
+              <th>Email ID</th>
+              <th>Level &amp; XP</th>
+              <th>Progress</th>
+              <th>Study Time</th>
+              <th>Tasks</th>
+              <th>Last Login</th>
+              <th style="text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="admin-students-tbody">
+            <tr><td colspan="9" style="text-align:center;padding:32px;color:var(--muted);">Loading students…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- /admin-panel -->
+
+<!-- Admin Student Full-Detail Pop-Up Modal -->
+<div class="modal-overlay" id="admin-student-modal">
+  <div class="modal admin-modal-lg">
+    <div class="admin-modal-head">
+      <div class="admin-modal-stu-id">
+        <div class="admin-modal-avatar" id="admin-modal-avatar">?</div>
+        <div style="min-width:0;">
+          <div style="font-size:1.08rem;font-weight:700;color:var(--text-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="admin-modal-name">Student</div>
+          <div style="font-family:var(--font-mono);font-size:0.76rem;color:var(--muted);" id="admin-modal-email">—</div>
+        </div>
+      </div>
+      <div class="admin-modal-badges">
+        <span class="admin-xp-pill" id="admin-modal-xp-badge">Lv 1 · 0 XP</span>
+        <span class="admin-xp-pill" id="admin-modal-streak-badge" style="color:var(--warn-text);border-color:rgba(192,139,62,0.35);background:rgba(192,139,62,0.12);">🔥 0d streak</span>
+        <span class="admin-xp-pill" id="admin-modal-login-badge" style="color:var(--muted);border-color:var(--line);background:var(--bg3);">Last login: —</span>
+        <button class="modal-close" onclick="closeAdminStudentModal()" aria-label="Close">×</button>
+      </div>
+    </div>
+
+    <div class="admin-modal-tabs" id="admin-modal-tabs">
+      <button class="admin-tab-btn active" data-tab="dashboard" onclick="switchAdminStudentTab('dashboard')">Dashboard</button>
+      <button class="admin-tab-btn" data-tab="analytics" onclick="switchAdminStudentTab('analytics')">Analytics</button>
+      <button class="admin-tab-btn" data-tab="xp" onclick="switchAdminStudentTab('xp')">XP &amp; Trophies</button>
+      <button class="admin-tab-btn" data-tab="profile" onclick="switchAdminStudentTab('profile')">Profile</button>
+      <button class="admin-tab-btn" data-tab="subjects" onclick="switchAdminStudentTab('subjects')">Subjects</button>
+      <button class="admin-tab-btn" data-tab="tasks" onclick="switchAdminStudentTab('tasks')">Tasks</button>
+      <button class="admin-tab-btn" data-tab="attendance" onclick="switchAdminStudentTab('attendance')">Attendance &amp; Leaves</button>
+      <button class="admin-tab-btn" data-tab="sessions" onclick="switchAdminStudentTab('sessions')">Sessions &amp; Notes</button>
+      <button class="admin-tab-btn" data-tab="community" onclick="switchAdminStudentTab('community')">Friends &amp; Community</button>
+    </div>
+
+    <div class="admin-modal-body" id="admin-modal-body">
+      <!-- TAB 1: DASHBOARD -->
+      <div class="admin-tab-pane active" id="admin-pane-dashboard">
+        <div id="admin-stu-meta" class="owner-meta-bar"></div>
+        <div class="grid-2" style="margin-bottom:18px;">
+          <div class="card">
+            <div class="card-title">Overall Progress</div>
+            <div class="round-progress-wrap">
+              <div class="round-progress">
+                <svg viewBox="0 0 140 140" width="140" height="140">
+                  <circle class="track" cx="70" cy="70" r="58"/>
+                  <circle class="fill" id="admin-stu-overall-circle" cx="70" cy="70" r="58" stroke="url(#pgGrad)" stroke-dasharray="364.4" stroke-dashoffset="364.4"/>
+                </svg>
+                <div class="label"><div class="pct" id="admin-stu-overall-pct">0%</div><div class="sub">Overall</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Attendance This Month</div>
+            <div class="round-progress-wrap">
+              <div class="round-progress">
+                <svg viewBox="0 0 140 140" width="140" height="140">
+                  <circle class="track" cx="70" cy="70" r="58"/>
+                  <circle class="fill" id="admin-stu-att-circle" cx="70" cy="70" r="58" stroke="url(#attGrad)" stroke-dasharray="364.4" stroke-dashoffset="364.4"/>
+                </svg>
+                <div class="label"><div class="pct" id="admin-stu-att-pct">0%</div><div class="sub">Present</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-title">Tasks Summary</div>
+          <div class="task-pills">
+            <div class="task-pill total"><div class="val" id="admin-stu-total-tasks">0</div><div class="lbl">Total</div></div>
+            <div class="task-pill done"><div class="val" id="admin-stu-done-tasks">0</div><div class="lbl">Completed</div></div>
+            <div class="task-pill pending"><div class="val" id="admin-stu-pending-tasks">0</div><div class="lbl">Pending</div></div>
+            <div class="task-pill cancelled"><div class="val" id="admin-stu-cancel-tasks">0</div><div class="lbl">Cancelled</div></div>
+          </div>
+        </div>
+
+        <div class="card study-hero-card" style="margin-bottom:18px;">
+          <div class="study-hero-top">
+            <div class="card-title" style="margin-bottom:0;">Today's Study Time</div>
+            <div class="study-hero-badge" id="admin-stu-vs-yesterday">—</div>
+          </div>
+          <div class="study-hero-grid">
+            <div class="study-hero-stats">
+              <div class="study-big-number" id="admin-stu-today-study">0h 0m</div>
+              <div class="study-hero-sub">Total studied today</div>
+              <div class="study-mini-stats">
+                <div class="study-mini-stat"><div class="study-mini-val" id="admin-stu-sessions-count">0</div><div class="study-mini-lbl">Sessions</div></div>
+                <div class="study-mini-stat"><div class="study-mini-val" id="admin-stu-avg-session">0m</div><div class="study-mini-lbl">Avg/Session</div></div>
+                <div class="study-mini-stat"><div class="study-mini-val" id="admin-stu-week-total">0h</div><div class="study-mini-lbl">This Week</div></div>
+              </div>
+            </div>
+            <div class="study-hero-chart"><canvas id="admin-stu-week-chart"></canvas></div>
+          </div>
+          <div id="admin-stu-sessions-today" class="study-sessions-list"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px;">
+          <div class="heat-head">
+            <div>
+              <div class="card-title" style="margin-bottom:2px;">Study Activity</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Every day of the last year — darker means more time studied</div>
+            </div>
+            <div class="heat-head-stats" id="admin-stu-dash-heat-stats"></div>
+          </div>
+          <div id="admin-stu-dash-heatmap"></div>
+        </div>
+
+        <div class="card study-matrix-card">
+          <div class="matrix-card-header">
+            <div>
+              <div class="card-title" style="margin-bottom:2px;">Daily Subject Study Matrix</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Daily study time logged across active subjects</div>
+            </div>
+            <div class="matrix-controls">
+              <select id="admin-stu-matrix-range" class="matrix-select-sm" onchange="renderAdminStudentMatrix()">
+                <option value="1">Today</option>
+                <option value="7" selected>Last 7 Days</option>
+                <option value="14">Last 14 Days</option>
+                <option value="30">Last 30 Days</option>
+                <option value="all">All Dates</option>
+              </select>
+            </div>
+          </div>
+          <div class="matrix-table-wrapper">
+            <table class="daily-matrix-table">
+              <thead><tr id="admin-stu-matrix-head"></tr></thead>
+              <tbody id="admin-stu-matrix-body"></tbody>
+              <tfoot id="admin-stu-matrix-foot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ANALYTICS -->
+      <div class="admin-tab-pane" id="admin-pane-analytics">
+        <div class="an-hero">
+          <section class="an-hero-main">
+            <div class="an-hero-kicker" id="admin-an-range-label">Last 6 Months</div>
+            <div class="an-hero-title">Performance snapshot</div>
+            <div class="an-hero-sub">Totals and averages for the selected window across this student's records.</div>
+            <div class="an-kpi-row">
+              <div class="an-kpi hours"><div class="an-kpi-val" id="admin-an-kpi-hours">0h</div><div class="an-kpi-lbl">Study time</div></div>
+              <div class="an-kpi sessions"><div class="an-kpi-val" id="admin-an-kpi-sessions">0</div><div class="an-kpi-lbl">Sessions</div></div>
+              <div class="an-kpi progress"><div class="an-kpi-val" id="admin-an-kpi-progress">0%</div><div class="an-kpi-lbl">Avg progress</div></div>
+              <div class="an-kpi tasks"><div class="an-kpi-val" id="admin-an-kpi-tasks">0%</div><div class="an-kpi-lbl">Tasks done</div></div>
+            </div>
+          </section>
+          <section class="an-control-panel">
+            <div>
+              <div class="an-control-label">Time window</div>
+              <div id="admin-an-range-selector">
+                <button class="range-btn" data-range="1" onclick="setAdminAnalyticsRange(1)" type="button">1 Mo</button>
+                <button class="range-btn" data-range="3" onclick="setAdminAnalyticsRange(3)" type="button">3 Mo</button>
+                <button class="range-btn active" data-range="6" onclick="setAdminAnalyticsRange(6)" type="button">6 Mo</button>
+                <button class="range-btn" data-range="12" onclick="setAdminAnalyticsRange(12)" type="button">1 Yr</button>
+                <button class="range-btn" data-range="all" onclick="setAdminAnalyticsRange('all')" type="button">All</button>
+              </div>
+            </div>
+            <div>
+              <div class="an-control-label">Particular Month</div>
+              <div class="an-day-row">
+                <select id="admin-an-month-select" onchange="setAdminAnalyticsMonth(this.value)" class="matrix-select-sm" style="padding:6px 14px;border-radius:99px;background:var(--bg3);color:var(--text);border:1px solid rgba(94, 156, 208,0.25);cursor:pointer;outline:none;">
+                  <option value="">— Select Month —</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <div class="an-control-label">Day lookup</div>
+              <div class="an-day-row">
+                <input type="date" id="admin-an-day-picker" onchange="renderAdminDayLookup()">
+                <span class="an-day-hint">Inspect one day</span>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div id="admin-an-day-result" style="display:none;"></div>
+        <div class="an-charts">
+          <div class="chart-card accent-sky an-c-8 an-h-hero">
+            <div class="an-chart-title" id="admin-an-weekly-title">Study Hours Trend</div>
+            <div class="an-chart-sub" id="admin-an-weekly-sub">Hours logged across the selected range</div>
+            <div class="chart-wrap"><canvas id="admin-an-weekly-chart"></canvas></div>
+          </div>
+          <div class="chart-card accent-amber an-c-4 an-h-hero">
+            <div class="an-chart-title">Subject Performance</div>
+            <div class="an-chart-sub" id="admin-an-subjects-sub">Progress across every subject</div>
+            <div class="chart-wrap"><canvas id="admin-an-subjects-chart"></canvas></div>
+          </div>
+          <div class="chart-card accent-violet an-c-4 an-h-md">
+            <div class="an-chart-title">Monthly Study Hours</div>
+            <div class="an-chart-sub">Hours logged per calendar month</div>
+            <div class="chart-wrap"><canvas id="admin-an-monthly-chart"></canvas></div>
+          </div>
+          <div class="chart-card accent-teal an-c-4 an-h-md">
+            <div class="an-chart-title">Weekday Rhythm</div>
+            <div class="an-chart-sub">Total hours vs average per active day</div>
+            <div class="chart-wrap"><canvas id="admin-an-weekday-chart"></canvas></div>
+          </div>
+          <div class="chart-card accent-green an-c-4 an-h-md">
+            <div class="an-chart-title">Cumulative Study Time</div>
+            <div class="an-chart-sub">Running total over the selected range</div>
+            <div class="chart-wrap"><canvas id="admin-an-cumulative-chart"></canvas></div>
+          </div>
+          <div class="chart-card accent-rose an-c-6 an-h-lg">
+            <div class="an-chart-title">Task Status Breakdown</div>
+            <div class="an-chart-sub">Every task by its current status</div>
+            <div class="chart-wrap"><canvas id="admin-an-tasks-chart"></canvas></div>
+          </div>
+          <div class="chart-card accent-sky an-c-6 an-h-lg">
+            <div class="an-chart-title">Session Length Distribution</div>
+            <div class="an-chart-sub">How long sessions usually run</div>
+            <div class="chart-wrap"><canvas id="admin-an-sessionlen-chart"></canvas></div>
+          </div>
+        </div>
+        <div id="admin-an-month-history-card" class="card" style="margin-top:22px;display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div>
+              <div class="card-title" id="admin-an-month-history-title" style="margin-bottom:2px;">Month History</div>
+              <div style="font-size:0.75rem;color:var(--muted);" id="admin-an-month-history-sub"></div>
+            </div>
+            <div id="admin-an-month-history-badge" style="font-size:0.8rem;font-weight:700;color:#5e9cd0;background:rgba(94, 156, 208,0.14);border:1px solid rgba(94, 156, 208,0.3);padding:4px 14px;border-radius:99px;">0 Sessions</div>
+          </div>
+          <div id="admin-an-month-history-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: XP & ACHIEVEMENTS -->
+      <div class="admin-tab-pane" id="admin-pane-xp">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <div>
+              <div id="admin-xp-level-badge" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#5e9cd0,#9cc4e4);color:#fff;border-radius:99px;padding:5px 14px;font-size:0.78rem;font-weight:700;margin-bottom:6px;">🌱 Level 1 — Beginner</div>
+              <div id="admin-xp-label" style="font-size:0.75rem;color:var(--muted);margin-top:4px;">0 / 100 XP to next level</div>
+            </div>
+            <div id="admin-xp-streak-chip" style="display:inline-flex;align-items:center;gap:5px;background:linear-gradient(135deg,#c08b3e,#c75f5f);color:#fff;border-radius:99px;padding:5px 12px;font-size:0.78rem;font-weight:700;">🔥 0 day streak</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:99px;height:10px;overflow:hidden;margin-bottom:16px;">
+            <div id="admin-xp-bar" style="height:100%;border-radius:99px;background:linear-gradient(90deg,#5e9cd0,#9cc4e4);transition:width 0.5s ease;width:0%;"></div>
+          </div>
+          <div class="ach-stats">
+            <div class="ach-stat"><div id="admin-xp-stat-xp" class="ach-stat-val" style="color:#5e9cd0;">0</div><div class="ach-stat-lbl">Total XP</div></div>
+            <div class="ach-stat"><div id="admin-xp-stat-level" class="ach-stat-val" style="color:#9cc4e4;">1</div><div class="ach-stat-lbl">Level</div></div>
+            <div class="ach-stat"><div id="admin-xp-stat-streak" class="ach-stat-val" style="color:#c08b3e;">0d</div><div class="ach-stat-lbl">Best Streak</div></div>
+            <div class="ach-stat"><div id="admin-xp-stat-trophies" class="ach-stat-val" style="color:#4a9e6b;">0 / 12</div><div class="ach-stat-lbl">Trophies</div></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:14px;">Trophy Cabinet</div>
+          <div id="admin-xp-trophy-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:14px;">Recent XP Earned</div>
+          <div id="admin-xp-log" style="max-height:280px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: PROFILE -->
+      <div class="admin-tab-pane" id="admin-pane-profile">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;padding:30px 24px;margin-bottom:18px;">
+          <div id="admin-pf-avatar" style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:2.4rem;font-weight:800;color:#fff;margin-bottom:16px;box-shadow:0 4px 24px rgba(94, 156, 208,0.35);">?</div>
+          <div id="admin-pf-name" style="font-size:1.4rem;font-weight:700;color:var(--text-bright);margin-bottom:4px;">—</div>
+          <div id="admin-pf-email" style="font-size:0.86rem;color:var(--muted);margin-bottom:20px;font-family:var(--font-mono);">—</div>
+          <div class="pf-stats">
+            <div class="pf-stat"><div id="admin-pf-stat-subjects" class="pf-stat-val pf-c-accent">0</div><div class="pf-stat-lbl">Subjects</div></div>
+            <div class="pf-stat"><div id="admin-pf-stat-topics" class="pf-stat-val pf-c-success">0</div><div class="pf-stat-lbl">Topics Done</div></div>
+            <div class="pf-stat"><div id="admin-pf-stat-sessions" class="pf-stat-val pf-c-info">0</div><div class="pf-stat-lbl">Sessions</div></div>
+            <div class="pf-stat"><div id="admin-pf-stat-hours" class="pf-stat-val pf-c-warn">0h</div><div class="pf-stat-lbl">Study Hours</div></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-title" style="margin-bottom:14px;">Account Info</div>
+          <div class="pf-rows">
+            <div class="pf-row"><span class="pf-row-lbl">Display Name</span><span id="admin-pf-info-name" class="pf-row-val">—</span></div>
+            <div class="pf-row"><span class="pf-row-lbl">Email</span><span id="admin-pf-info-email" class="pf-row-val">—</span></div>
+            <div class="pf-row"><span class="pf-row-lbl">Last Login</span><span id="admin-pf-info-login" class="pf-row-val pf-c-success">—</span></div>
+            <div class="pf-row"><span class="pf-row-lbl">Days Present (This Month)</span><span id="admin-pf-info-present" class="pf-row-val">—</span></div>
+            <div class="pf-row"><span class="pf-row-lbl">Overall Progress</span><span id="admin-pf-info-progress" class="pf-row-val pf-c-accent">—</span></div>
+            <div class="pf-row"><span class="pf-row-lbl">Account Created</span><span id="admin-pf-info-created" class="pf-row-val">—</span></div>
+            <div class="pf-row"><span class="pf-row-lbl">User UID</span><span id="admin-pf-info-uid" class="pf-row-val" style="font-family:var(--font-mono);font-size:0.75rem;">—</span></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-title" style="margin-bottom:14px;">Subject Progress</div>
+          <div id="admin-pf-subject-list"></div>
+        </div>
+        <div class="card">
+          <div class="heat-head">
+            <div>
+              <div class="card-title" style="margin-bottom:2px;">Study Activity</div>
+              <div style="font-size:0.78rem;color:var(--muted);">The last 12 months of study</div>
+            </div>
+            <div class="heat-head-stats" id="admin-pf-heat-stats"></div>
+          </div>
+          <div id="admin-pf-heatmap"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: SUBJECTS & TOPICS -->
+      <div class="admin-tab-pane" id="admin-pane-subjects">
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-title">All Subjects Summary</div>
+          <div class="subj-sum-grid" id="admin-sub-summary"></div>
+        </div>
+        <div id="admin-sub-list"></div>
+      </div>
+
+      <!-- TAB 6: TASKS -->
+      <div class="admin-tab-pane" id="admin-pane-tasks">
+        <div class="tasks-controls" style="margin-bottom:14px;">
+          <input type="text" id="admin-task-search" placeholder="Search student tasks…" oninput="renderAdminStudentTasks()">
+          <select id="admin-task-status-filter" onchange="renderAdminStudentTasks()">
+            <option value="">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div id="admin-task-list"></div>
+      </div>
+
+      <!-- TAB 7: ATTENDANCE & LEAVES -->
+      <div class="admin-tab-pane" id="admin-pane-attendance">
+        <section class="att-hero" style="margin-bottom:18px;">
+          <div class="att-ring-wrap" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+              <circle class="att-ring-track" cx="50" cy="50" r="45"/>
+              <circle class="att-ring-progress" id="admin-att-ring-circle" cx="50" cy="50" r="45"/>
+            </svg>
+            <div class="att-ring-center">
+              <div class="att-ring-pct" id="admin-att-rate-text">—</div>
+              <div class="att-ring-label">Rate</div>
+            </div>
+          </div>
+          <div class="att-hero-copy">
+            <div class="att-hero-kicker" id="admin-att-month-label">This Month</div>
+            <div class="att-hero-title">Attendance Snapshot</div>
+            <div class="att-metric-row">
+              <div class="att-metric present"><span class="att-metric-val" id="admin-att-present">0</span><span class="att-metric-lbl">Present</span></div>
+              <div class="att-metric leave"><span class="att-metric-val" id="admin-att-leave">0</span><span class="att-metric-lbl">Leave</span></div>
+              <div class="att-metric absent"><span class="att-metric-val" id="admin-att-absent">0</span><span class="att-metric-lbl">Absent</span></div>
+            </div>
+          </div>
+        </section>
+        <section class="att-cal-shell" style="margin-bottom:18px;">
+          <div class="att-cal-nav">
+            <button class="btn-icon" onclick="shiftAdminAttMonth(-1)" type="button">‹</button>
+            <div class="att-cal-month month-header" id="admin-att-month-title">—</div>
+            <button class="btn-icon" id="admin-att-next-btn" onclick="shiftAdminAttMonth(1)" type="button">›</button>
+          </div>
+          <div class="days-header"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+          <div class="attendance-grid" id="admin-att-calendar"></div>
+        </section>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Month Check-In Records</div>
+            <div id="admin-att-history" style="max-height:300px;overflow-y:auto;"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Leave Records</div>
+            <div id="admin-att-leaves" style="max-height:300px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 8: SESSIONS & NOTES -->
+      <div class="admin-tab-pane" id="admin-pane-sessions">
+        <div class="card" style="margin-bottom:18px;" id="admin-active-timers-card">
+          <div class="card-title">Active / Pending Timers</div>
+          <div id="admin-active-timers"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Session History</div>
+            <div id="admin-session-history" style="max-height:460px;overflow-y:auto;"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Notes</div>
+            <div id="admin-notes-list" style="max-height:460px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 9: FRIENDS & COMMUNITY -->
+      <div class="admin-tab-pane" id="admin-pane-community">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Friends</div>
+            <div id="admin-friends-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Community Posts by Student</div>
+            <div id="admin-posts-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- /admin-panel -->
 
 <!-- ============ MODALS ============ -->
 
@@ -7546,10 +8166,18 @@ function init() {
   window._onFirebaseLogin = async (fbUser) => {
     window._fbUid = fbUser.uid;
 
-    // ── Static owner check (email-based, no Firestore needed) ──
+    // ── Static owner & admin check (email-based, no Firestore needed) ──
     const OWNER_EMAIL = 'owner@gmail.com';
+    const ADMIN_EMAIL = window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com';
+    const emailLower = (fbUser.email || '').toLowerCase();
     const viaGoogle = fbUser.providerData.some(p => p.providerId === 'google.com');
-    if (fbUser.email === OWNER_EMAIL && !viaGoogle) {
+    if (emailLower === ADMIN_EMAIL) {
+      window._fbDisplayName = 'Admin';
+      hideAppLoader();
+      showAdminPanel();
+      return; // admin doesn't need scheduleMidnightLogout
+    }
+    if (emailLower === OWNER_EMAIL && !viaGoogle) {
       window._fbDisplayName = 'Owner';
       hideAppLoader();
       showOwnerPanel();
@@ -7596,18 +8224,29 @@ function init() {
   };
   window._onFirebaseLogout = () => {
     state.user = null;
+    S.del('los_admin_session');
     document.getElementById('app').classList.remove('visible');
     document.getElementById('owner-panel').classList.remove('visible');
+    document.getElementById('admin-panel')?.classList.remove('visible');
+    closeAdminStudentModal?.();
     document.getElementById('login-screen').style.display = 'flex';
     document.getElementById('login-username').value = '';
     document.getElementById('login-password').value = '';
+    const adminEmailInput = document.getElementById('admin-login-email');
+    const adminPassInput = document.getElementById('admin-login-password');
+    if (adminEmailInput) adminEmailInput.value = '';
+    if (adminPassInput) adminPassInput.value = '';
     showLoginStep('google');
     const errEl = document.getElementById('login-error');
     errEl.textContent = window._pendingAuthError ? friendlyAuthError(window._pendingAuthError) : '';
     window._pendingAuthError = null;
     hideAppLoader(); // Phase 4
   };
-  // Check for owner session flag (fast path, still verified by Firestore meta on auth change)
+  // Check for admin/owner session flag (fast path, still verified by auth user email)
+  if (S.get('los_admin_session') && window._fbUser && (window._fbUser.email || '').toLowerCase() === (window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com')) {
+    showAdminPanel();
+    return;
+  }
   if (S.get('los_owner_session') && window._fbUser) {
     showOwnerPanel();
     return;
@@ -7942,6 +8581,8 @@ function updateClock() {
   if (el) el.textContent = t;
   const ownerClockEl = document.getElementById('owner-topbar-time');
   if (ownerClockEl) ownerClockEl.textContent = t;
+  const adminClockEl = document.getElementById('admin-topbar-time');
+  if (adminClockEl) adminClockEl.textContent = t;
   const dt = document.getElementById('dash-time');
   if (dt) dt.textContent = t;
   document.getElementById('dash-date') && (document.getElementById('dash-date').textContent = d);
@@ -8137,11 +8778,13 @@ async function submitLoginPassword() {
 
   try { localStorage.setItem('los_pw_ok', user.uid); localStorage.setItem('los_pw_day', window._todayKey()); } catch (e) {}
 
-  // Keep email/name in the user doc (friend search + owner panel rely on them)
+  // Keep email/name in the user doc (friend search + owner/admin panel rely on them)
+  const isAdminAcc = (user.email || '').toLowerCase() === (window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com');
   const meta = { email: user.email };
+  if (isAdminAcc) meta.role = 'admin';
   try {
     const snap = await window._db.collection('users').doc(user.uid).get();
-    if (!snap.exists) Object.assign(meta, { displayName: user.displayName || user.email.split('@')[0], role: 'student', createdAt: new Date().toISOString() });
+    if (!snap.exists) Object.assign(meta, { displayName: isAdminAcc ? 'Admin' : (user.displayName || user.email.split('@')[0]), role: isAdminAcc ? 'admin' : 'student', createdAt: new Date().toISOString() });
   } catch (e) {}
   fbSaveUserMeta(meta).catch(() => {});
 
@@ -8171,27 +8814,20 @@ async function useDifferentGoogleAccount() {
   showLoginStep('google');
 }
 
-// Owner sign-in (email + password, owner account only)
-async function doLogin() {
-  const email = document.getElementById('login-username').value.trim();
-  const pass  = document.getElementById('login-password').value;
-  const errEl = document.getElementById('login-error');
-  const btn   = document.getElementById('owner-login-btn');
-
+// Shared helper for static email+password panel sign-in (Admin & Owner)
+async function _signInStaticRole({ email, pass, expectedEmail, expectedPass, roleLabel, btn, defaultBtnText, errEl }) {
   errEl.textContent = '';
+  errEl.classList.remove('info');
   if (!email) { errEl.textContent = 'Please enter your email.'; return; }
   if (!pass)  { errEl.textContent = 'Please enter a password.'; return; }
   if (!window._fbApi) { errEl.textContent = 'Firebase not loaded yet — please wait a moment and try again.'; return; }
 
-  // ── Static owner credentials check ──
-  const OWNER_EMAIL = 'owner@gmail.com';
-  const OWNER_PASS  = '101010';
-  if (email !== OWNER_EMAIL) {
+  if (email.toLowerCase() !== expectedEmail) {
     errEl.textContent = friendlyAuthError('app/google-required');
     return;
   }
-  if (pass !== OWNER_PASS) {
-    errEl.textContent = 'Incorrect owner password.';
+  if (pass !== expectedPass) {
+    errEl.textContent = `Incorrect ${roleLabel.toLowerCase()} password.`;
     return;
   }
 
@@ -8199,22 +8835,19 @@ async function doLogin() {
   btn.disabled = true;
 
   try {
-    // Mark this as a REAL login (user typed credentials)
     window._realLogin = true;
-    // Try sign in first
-    await window._auth.signInWithEmailAndPassword(email, pass);
-    // onAuthStateChanged fires → _onFirebaseLogin handles the rest
+    await window._auth.signInWithEmailAndPassword(expectedEmail, pass);
   } catch (e) {
     window._realLogin = false;
     if (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password') {
-      if (email === 'owner@gmail.com') {
-        // Owner account — create it in Firebase Auth silently (first time only)
-        try {
-          window._realLogin = true;
-          await window._auth.createUserWithEmailAndPassword(email, pass);
-          // onAuthStateChanged fires → _onFirebaseLogin detects owner email → showOwnerPanel
-        } catch (ce) {
-          window._realLogin = false;
+      try {
+        window._realLogin = true;
+        await window._auth.createUserWithEmailAndPassword(expectedEmail, pass);
+      } catch (ce) {
+        window._realLogin = false;
+        if (ce.code === 'auth/email-already-in-use') {
+          errEl.textContent = 'This email is already registered with Google. Please sign in using “Continue with Google”.';
+        } else {
           errEl.textContent = friendlyAuthError(ce.code);
         }
       }
@@ -8222,9 +8855,56 @@ async function doLogin() {
       errEl.textContent = friendlyAuthError(e.code);
     }
   } finally {
-    btn.textContent = 'Sign in as Owner';
+    btn.textContent = defaultBtnText;
     btn.disabled = false;
   }
+}
+
+// Admin sign-in (chatgpt.new.user32@gmail.com / 303030)
+async function doAdminLogin() {
+  const email = document.getElementById('admin-login-email').value.trim();
+  const pass  = document.getElementById('admin-login-password').value;
+  const errEl = document.getElementById('login-error');
+  const btn   = document.getElementById('admin-login-btn');
+  await _signInStaticRole({
+    email, pass,
+    expectedEmail: window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com',
+    expectedPass: '303030',
+    roleLabel: 'Admin',
+    btn,
+    defaultBtnText: 'Sign in as Admin',
+    errEl
+  });
+}
+
+// Owner sign-in (email + password, owner account; also routes admin email if entered here)
+async function doLogin() {
+  const email = document.getElementById('login-username').value.trim();
+  const pass  = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  const btn   = document.getElementById('owner-login-btn');
+  const adminEmail = window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com';
+  if (email.toLowerCase() === adminEmail) {
+    await _signInStaticRole({
+      email, pass,
+      expectedEmail: adminEmail,
+      expectedPass: '303030',
+      roleLabel: 'Admin',
+      btn,
+      defaultBtnText: 'Sign in as Owner',
+      errEl
+    });
+    return;
+  }
+  await _signInStaticRole({
+    email, pass,
+    expectedEmail: 'owner@gmail.com',
+    expectedPass: '101010',
+    roleLabel: 'Owner',
+    btn,
+    defaultBtnText: 'Sign in as Owner',
+    errEl
+  });
 }
 
 function friendlyAuthError(code) {
@@ -10600,36 +11280,60 @@ function toggleOwnerSidebar() {
   document.getElementById('owner-sidebar').classList.toggle('open');
 }
 
+function normalizeStudentGamification(raw) {
+  if (!raw || Array.isArray(raw) || typeof raw !== 'object') {
+    return { xp: 0, level: 1, currentStreak: 0, bestStreak: 0, lastStreakDate: null, trophies: {}, xpLog: [] };
+  }
+  return {
+    xp: Number(raw.xp) || 0,
+    level: Number(raw.level) || 1,
+    currentStreak: Number(raw.currentStreak) || 0,
+    bestStreak: Number(raw.bestStreak) || 0,
+    lastStreakDate: raw.lastStreakDate || null,
+    trophies: (raw.trophies && typeof raw.trophies === 'object' && !Array.isArray(raw.trophies)) ? raw.trophies : {},
+    xpLog: Array.isArray(raw.xpLog) ? raw.xpLog : []
+  };
+}
+
 async function getAllStudents() {
   // Returns array of { uid, displayName, email, lastLogin, role }
   try {
     const users = await fbGetAllUsers();
-    // Filter out owner email and role:owner accounts from student list
+    const adminEmail = (window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com').toLowerCase();
+    // Filter out owner and admin accounts from student list
     return users
-      .filter(u => u.role !== 'owner' && u.email !== 'owner@gmail.com')
+      .filter(u => {
+        const em = (u.email || '').toLowerCase();
+        return u.role !== 'owner' && u.role !== 'admin' && em !== 'owner@gmail.com' && em !== adminEmail;
+      })
       .sort((a,b) => (a.displayName||'').localeCompare(b.displayName||''));
   } catch(e) { return []; }
 }
 
-async function loadStudentData(uid) {
+async function loadStudentData(uid, metaOverride) {
   const data = await fbLoadUserData(uid);
-  let meta = {};
-  try {
-    const metaSnap = await window._db.collection('users').doc(uid).get();
-    if (metaSnap.exists) meta = metaSnap.data();
-  } catch(e) {}
+  let meta = metaOverride || {};
+  if (!metaOverride) {
+    try {
+      const metaSnap = await window._db.collection('users').doc(uid).get();
+      if (metaSnap.exists) meta = metaSnap.data();
+    } catch(e) {}
+  }
   return {
     uid,
-    name: meta.displayName || uid,
+    name: meta.displayName || (meta.email ? meta.email.split('@')[0] : uid),
     email: meta.email || '',
     lastLogin: meta.lastLogin || null,
-    subjects: data.subjects || [],
-    tasks: data.tasks || [],
-    sessions: data.sessions || [],
-    attendance: data.attendance || [],
-    leaves: data.leaves || [],
-    notes: data.notes || [],
-    activeTimers: data.activeTimers || [],
+    createdAt: meta.createdAt || null,
+    role: meta.role || 'student',
+    subjects: Array.isArray(data.subjects) ? data.subjects : [],
+    tasks: Array.isArray(data.tasks) ? data.tasks : [],
+    sessions: Array.isArray(data.sessions) ? data.sessions : [],
+    attendance: Array.isArray(data.attendance) ? data.attendance : [],
+    leaves: Array.isArray(data.leaves) ? data.leaves : [],
+    notes: Array.isArray(data.notes) ? data.notes : [],
+    activeTimers: Array.isArray(data.activeTimers) ? data.activeTimers : [],
+    gamification: normalizeStudentGamification(data.gamification),
     isOnline: window._fbUser && window._fbUser.uid === uid
   };
 }
@@ -10997,6 +11701,1180 @@ function renderOwnerSessionHistory(d) {
   }).join('');
 }
 
+// ===================== ADMIN PANEL & STUDENT POP-UP =====================
+let adminState = {
+  allStudents: [],
+  selectedStudent: null,
+  activeTab: 'dashboard',
+  analyticsRange: 6,
+  analyticsMonth: '',
+  attMonthOffset: 0,
+  charts: {},
+  friends: [],
+  posts: [],
+  socialLoadedFor: null
+};
+
+function adminColorForSubject(s, subjectsList) {
+  if (s && s.color) return s.color;
+  const idx = (subjectsList || []).findIndex(x => x.id === s.id);
+  return SUBJECT_COLORS[Math.max(0, idx) % SUBJECT_COLORS.length];
+}
+
+function adminSubjectName(id, subjectsList) {
+  const s = (subjectsList || []).find(x => x.id === id);
+  return s ? s.name : (id || 'General');
+}
+
+function showAdminPanel() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('owner-panel').classList.remove('visible');
+  document.getElementById('admin-panel').classList.add('visible');
+  const chip = document.getElementById('admin-email-chip');
+  if (chip) chip.textContent = (window._fbUser && window._fbUser.email) || window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com';
+  S.set('los_admin_session', true);
+  refreshAdminDashboard();
+}
+
+async function adminLogout() {
+  S.del('los_admin_session');
+  closeAdminStudentModal();
+  document.getElementById('admin-panel').classList.remove('visible');
+  adminState.allStudents = [];
+  adminState.selectedStudent = null;
+  try {
+    await window._auth.signOut();
+  } catch (e) {
+    document.getElementById('login-screen').style.display = 'flex';
+  }
+}
+
+async function refreshAdminDashboard() {
+  const tbody = document.getElementById('admin-students-tbody');
+  const statsEl = document.getElementById('admin-summary-stats');
+  if (statsEl) statsEl.innerHTML = '<div class="stat-pill"><div class="stat-value">…</div><div class="stat-label">Loading students</div></div>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--muted);">Loading logged-in students…</td></tr>';
+
+  const users = await getAllStudents();
+  const loggedInUsers = users.filter(u => u.email || u.lastLogin || u.displayName);
+  const loaded = await Promise.all(loggedInUsers.map(u => loadStudentData(u.uid, u)));
+  adminState.allStudents = loaded;
+
+  const todayKey = toDateKey(new Date());
+  const totalStudents = loaded.length;
+  const activeToday = loaded.filter(d => {
+    const loginKey = d.lastLogin ? toDateKey(new Date(d.lastLogin)) : '';
+    const hasTodayAtt = d.attendance.some(a => a.date === todayKey && a.status === 'present');
+    return loginKey === todayKey || hasTodayAtt;
+  }).length;
+  const totalStudyMs = loaded.reduce((a, d) => a + studentTotalStudyMs(d), 0);
+  const avgProgress = totalStudents > 0 ? Math.round(loaded.reduce((a, d) => a + studentOverallProgress(d), 0) / totalStudents) : 0;
+  const totalXP = loaded.reduce((a, d) => a + (d.gamification?.xp || 0), 0);
+
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <div class="stat-pill"><div class="stat-value">${totalStudents}</div><div class="stat-label">Logged-In Students</div></div>
+      <div class="stat-pill"><div class="stat-value">${activeToday}</div><div class="stat-label">Active Today</div></div>
+      <div class="stat-pill"><div class="stat-value">${avgProgress}%</div><div class="stat-label">Avg Progress</div></div>
+      <div class="stat-pill"><div class="stat-value">${formatHM(totalStudyMs)}</div><div class="stat-label">Total Study Time</div></div>
+      <div class="stat-pill"><div class="stat-value">${totalXP.toLocaleString()}</div><div class="stat-label">Total XP Earned</div></div>
+    `;
+  }
+  renderAdminStudentsTable();
+}
+
+function renderAdminStudentsTable() {
+  const tbody = document.getElementById('admin-students-tbody');
+  const countEl = document.getElementById('admin-student-count');
+  if (!tbody) return;
+
+  const search = (document.getElementById('admin-student-search')?.value || '').trim().toLowerCase();
+  const filter = document.getElementById('admin-status-filter')?.value || 'all';
+  const sortBy = document.getElementById('admin-student-sort')?.value || 'lastLogin';
+  const todayKey = toDateKey(new Date());
+
+  let rows = [...adminState.allStudents].filter(d => {
+    const matchText = !search ||
+      (d.name || '').toLowerCase().includes(search) ||
+      (d.email || '').toLowerCase().includes(search);
+    if (!matchText) return false;
+    if (filter === 'today') {
+      const loginKey = d.lastLogin ? toDateKey(new Date(d.lastLogin)) : '';
+      return loginKey === todayKey || d.attendance.some(a => a.date === todayKey && a.status === 'present');
+    }
+    if (filter === 'active') {
+      return d.sessions.some(s => s.status === 'done') || (d.gamification?.xp || 0) > 0;
+    }
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
+    if (sortBy === 'xp') return (b.gamification?.xp || 0) - (a.gamification?.xp || 0);
+    if (sortBy === 'progress') return studentOverallProgress(b) - studentOverallProgress(a);
+    if (sortBy === 'study') return studentTotalStudyMs(b) - studentTotalStudyMs(a);
+    const ta = a.lastLogin ? new Date(a.lastLogin).getTime() : 0;
+    const tb = b.lastLogin ? new Date(b.lastLogin).getTime() : 0;
+    return tb - ta;
+  });
+
+  if (countEl) countEl.textContent = `${rows.length} student${rows.length === 1 ? '' : 's'}`;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:34px;color:var(--muted);">No matching students found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((d, idx) => {
+    const initials = (d.name || d.email || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+    const pct = studentOverallProgress(d);
+    const studyMs = studentTotalStudyMs(d);
+    const doneSess = d.sessions.filter(s => s.status === 'done').length;
+    const doneTasks = d.tasks.filter(t => t.status === 'completed').length;
+    const xp = d.gamification?.xp || 0;
+    const lv = gamLevelInfo(xp);
+    const loginKey = d.lastLogin ? toDateKey(new Date(d.lastLogin)) : '';
+    const isToday = loginKey === todayKey || d.attendance.some(a => a.date === todayKey && a.status === 'present');
+    const lastLoginStr = d.lastLogin
+      ? new Date(d.lastLogin).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '—';
+    return `<tr onclick="openAdminStudentModal('${escHtml(d.uid)}')">
+      <td style="color:var(--muted2);font-family:var(--font-mono);font-size:0.78rem;">${idx + 1}</td>
+      <td>
+        <div class="admin-stu-cell">
+          <div class="admin-stu-avatar">${escHtml(initials)}</div>
+          <div>
+            <div class="admin-stu-name">${escHtml(d.name)} ${isToday ? '<span class="admin-dot-today" title="Active today"></span>' : ''}</div>
+            <div style="font-size:0.72rem;color:var(--muted2);">${d.subjects.length} subject${d.subjects.length === 1 ? '' : 's'}</div>
+          </div>
+        </div>
+      </td>
+      <td class="admin-stu-email">${escHtml(d.email || '—')}</td>
+      <td><span class="admin-xp-pill">${lv.badge} Lv ${lv.level} · ${xp.toLocaleString()} XP</span></td>
+      <td>
+        <div class="admin-prog-cell">
+          <div class="admin-prog-track"><div class="admin-prog-fill" style="width:${pct}%;"></div></div>
+          <span style="font-size:0.78rem;color:var(--muted);min-width:34px;text-align:right;">${pct}%</span>
+        </div>
+      </td>
+      <td><span style="font-weight:600;">${formatHM(studyMs)}</span> <span style="font-size:0.72rem;color:var(--muted2);">(${doneSess})</span></td>
+      <td>${doneTasks}/${d.tasks.length}</td>
+      <td style="font-size:0.78rem;color:var(--muted);white-space:nowrap;">${escHtml(lastLoginStr)}</td>
+      <td style="text-align:right;"><button type="button" class="btn-icon" onclick="event.stopPropagation();openAdminStudentModal('${escHtml(d.uid)}')">View →</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function destroyAdminCharts() {
+  Object.values(adminState.charts).forEach(c => { try { c.destroy(); } catch (e) {} });
+  adminState.charts = {};
+}
+
+function closeAdminStudentModal() {
+  destroyAdminCharts();
+  document.getElementById('admin-student-modal')?.classList.remove('open');
+}
+
+async function openAdminStudentModal(uid) {
+  let d = adminState.allStudents.find(x => x.uid === uid);
+  if (!d) d = await loadStudentData(uid);
+  adminState.selectedStudent = d;
+  adminState.analyticsRange = 6;
+  adminState.analyticsMonth = '';
+  adminState.attMonthOffset = 0;
+  adminState.socialLoadedFor = null;
+  adminState.friends = [];
+  adminState.posts = [];
+
+  populateAdminStudentHeader(d);
+  document.getElementById('admin-student-modal').classList.add('open');
+  switchAdminStudentTab('dashboard');
+
+  // Background refresh to guarantee freshest student records
+  loadStudentData(uid).then(fresh => {
+    const idx = adminState.allStudents.findIndex(x => x.uid === uid);
+    if (idx >= 0) adminState.allStudents[idx] = fresh;
+    if (adminState.selectedStudent && adminState.selectedStudent.uid === uid && document.getElementById('admin-student-modal').classList.contains('open')) {
+      adminState.selectedStudent = fresh;
+      populateAdminStudentHeader(fresh);
+      renderAdminActiveTab();
+    }
+  }).catch(() => {});
+}
+
+function populateAdminStudentHeader(d) {
+  const initials = (d.name || d.email || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  const gam = normalizeStudentGamification(d.gamification);
+  const lv = gamLevelInfo(gam.xp);
+  const streak = calcStreakFromSessions(d.sessions);
+  const lastLoginStr = d.lastLogin ? new Date(d.lastLogin).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+
+  document.getElementById('admin-modal-avatar').textContent = initials;
+  document.getElementById('admin-modal-name').textContent = d.name || d.email || d.uid;
+  document.getElementById('admin-modal-email').textContent = d.email || d.uid;
+  document.getElementById('admin-modal-xp-badge').textContent = `${lv.badge} Lv ${lv.level} · ${gam.xp.toLocaleString()} XP`;
+  document.getElementById('admin-modal-streak-badge').textContent = `🔥 ${streak}d streak`;
+  document.getElementById('admin-modal-login-badge').textContent = `Last login: ${lastLoginStr}`;
+}
+
+function switchAdminStudentTab(tabName) {
+  adminState.activeTab = tabName;
+  document.querySelectorAll('#admin-modal-tabs .admin-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+  document.querySelectorAll('#admin-modal-body .admin-tab-pane').forEach(pane => {
+    pane.classList.toggle('active', pane.id === 'admin-pane-' + tabName);
+  });
+  const body = document.getElementById('admin-modal-body');
+  if (body) body.scrollTop = 0;
+  renderAdminActiveTab();
+}
+
+function renderAdminActiveTab() {
+  const tab = adminState.activeTab;
+  if (tab === 'dashboard')  renderAdminStudentDashboard();
+  if (tab === 'analytics')  renderAdminStudentAnalytics();
+  if (tab === 'xp')         renderAdminStudentXP();
+  if (tab === 'profile')    renderAdminStudentProfile();
+  if (tab === 'subjects')   renderAdminStudentSubjects();
+  if (tab === 'tasks')      renderAdminStudentTasks();
+  if (tab === 'attendance') renderAdminStudentAttendance();
+  if (tab === 'sessions')   renderAdminStudentSessionsAndNotes();
+  if (tab === 'community')  renderAdminStudentSocial();
+}
+
+function renderAdminStudentDashboard() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+
+  const todayKey = toDateKey(new Date());
+  const yestKey = toDateKey(new Date(Date.now() - 86400000));
+  const todayAtt = d.attendance.find(a => a.date === todayKey);
+  const streak = calcStreakFromSessions(d.sessions);
+  const doneSessions = d.sessions.filter(s => s.status === 'done');
+  const lastLoginStr = d.lastLogin ? new Date(d.lastLogin).toLocaleString() : '—';
+  const isToday = (d.lastLogin && toDateKey(new Date(d.lastLogin)) === todayKey) || Boolean(todayAtt);
+
+  document.getElementById('admin-stu-meta').innerHTML = `
+    <div class="meta-item"><div class="meta-val">${isToday ? '🟢 Active Today' : '⚪ Offline'}</div><div class="meta-lbl">Status</div></div>
+    <div class="meta-divider"></div>
+    <div class="meta-item"><div class="meta-val" style="font-size:0.8rem;">${escHtml(lastLoginStr)}</div><div class="meta-lbl">Last Login</div></div>
+    <div class="meta-divider"></div>
+    <div class="meta-item"><div class="meta-val">${escHtml(todayAtt?.loginTime || '—')}</div><div class="meta-lbl">Today Check-In</div></div>
+    <div class="meta-divider"></div>
+    <div class="meta-item"><div class="meta-val" style="color:var(--warn);">🔥 ${streak}</div><div class="meta-lbl">Day Streak</div></div>
+    <div class="meta-divider"></div>
+    <div class="meta-item"><div class="meta-val">${d.subjects.length}</div><div class="meta-lbl">Subjects</div></div>
+    <div class="meta-divider"></div>
+    <div class="meta-item"><div class="meta-val">${doneSessions.length}</div><div class="meta-lbl">Sessions Logged</div></div>
+  `;
+
+  // Progress & Attendance rings
+  const overall = studentOverallProgress(d);
+  ownerSetRoundProgress('admin-stu-overall-circle', 'admin-stu-overall-pct', overall);
+
+  const now = new Date();
+  const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const daysElapsed = now.getDate();
+  const presentDays = d.attendance.filter(a => a.date && a.date.startsWith(monthStr) && a.status === 'present').length;
+  const leaveDays = d.leaves.filter(l => {
+    const s = new Date(l.startDate), e = new Date(l.endDate);
+    return s <= now && e >= new Date(monthStr + '-01');
+  }).length;
+  const attRate = daysElapsed > 0 ? Math.min(100, Math.round(((presentDays + leaveDays) / daysElapsed) * 100)) : 0;
+  ownerSetRoundProgress('admin-stu-att-circle', 'admin-stu-att-pct', attRate);
+
+  // Tasks summary
+  document.getElementById('admin-stu-total-tasks').textContent = d.tasks.length;
+  document.getElementById('admin-stu-done-tasks').textContent = d.tasks.filter(t => t.status === 'completed').length;
+  document.getElementById('admin-stu-pending-tasks').textContent = d.tasks.filter(t => t.status === 'pending').length;
+  document.getElementById('admin-stu-cancel-tasks').textContent = d.tasks.filter(t => t.status === 'cancelled').length;
+
+  // Today's study stats
+  const todaySess = doneSessions.filter(s => s.date === todayKey);
+  const todayMs = todaySess.reduce((a, s) => a + (s.duration || 0), 0);
+  const yestMs = doneSessions.filter(s => s.date === yestKey).reduce((a, s) => a + (s.duration || 0), 0);
+  document.getElementById('admin-stu-today-study').textContent = formatHM(todayMs);
+  document.getElementById('admin-stu-sessions-count').textContent = todaySess.length;
+  document.getElementById('admin-stu-avg-session').textContent = todaySess.length ? formatHM(Math.round(todayMs / todaySess.length)) : '0m';
+
+  const vsEl = document.getElementById('admin-stu-vs-yesterday');
+  if (vsEl) {
+    if (yestMs === 0 && todayMs === 0) vsEl.textContent = 'No sessions yet';
+    else if (yestMs === 0) vsEl.textContent = '+' + formatHM(todayMs) + ' vs yesterday';
+    else {
+      const diff = todayMs - yestMs;
+      vsEl.textContent = (diff >= 0 ? '+' : '-') + formatHM(Math.abs(diff)) + ' vs yesterday';
+    }
+  }
+
+  // Week total & weekly chart
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  let weekMs = 0;
+  const weekData = days.map((_, i) => {
+    const dt = new Date(now);
+    const dow = now.getDay();
+    const diff = i + 1 - (dow === 0 ? 7 : dow);
+    dt.setDate(dt.getDate() + diff);
+    const key = toDateKey(dt);
+    const ms = doneSessions.filter(s => s.date === key).reduce((a, s) => a + (s.duration || 0), 0);
+    weekMs += ms;
+    return Math.round(ms / 3600000 * 10) / 10;
+  });
+  document.getElementById('admin-stu-week-total').textContent = formatHM(weekMs);
+
+  const todayListEl = document.getElementById('admin-stu-sessions-today');
+  if (todayListEl) {
+    todayListEl.innerHTML = todaySess.length === 0
+      ? '<div style="font-size:0.8rem;color:var(--muted);padding-top:8px;">No completed sessions today</div>'
+      : todaySess.map(s => {
+        const subj = d.subjects.find(x => x.id === s.subjectId);
+        const c = subj ? adminColorForSubject(subj, d.subjects) : '#8a8d93';
+        return `<div class="session-item">
+          <div class="session-dot done"></div>
+          <div class="session-info">
+            <div class="session-sub" style="color:${c};">${escHtml(subj ? subj.name : adminSubjectName(s.subjectId, d.subjects))}</div>
+            <div class="session-task">${escHtml(s.taskName || 'Study session')}</div>
+          </div>
+          <div class="session-dur">${formatHM(s.duration || 0)}</div>
+        </div>`;
+      }).join('');
+  }
+
+  if (typeof Chart !== 'undefined') {
+    if (adminState.charts.dashWeek) { try { adminState.charts.dashWeek.destroy(); } catch (e) {} }
+    const wCtx = document.getElementById('admin-stu-week-chart');
+    if (wCtx) {
+      const grad = wCtx.getContext('2d').createLinearGradient(0, 0, 0, 180);
+      grad.addColorStop(0, 'rgba(94, 156, 208, 0.42)');
+      grad.addColorStop(1, 'rgba(94, 156, 208, 0.0)');
+      adminState.charts.dashWeek = new Chart(wCtx, {
+        type: 'line',
+        data: {
+          labels: days,
+          datasets: [{
+            label: 'Hours', data: weekData,
+            borderColor: '#5e9cd0', borderWidth: 2.5, backgroundColor: grad,
+            fill: true, tension: 0.35, pointBackgroundColor: '#9cc4e4', pointRadius: 3.5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#8a8d93', font: { size: 10 } } },
+            y: { grid: { color: 'rgba(94,156,208,0.06)' }, ticks: { color: '#8a8d93', font: { size: 10 }, callback: v => v + 'h' }, beginAtZero: true }
+          }
+        }
+      });
+    }
+  }
+
+  renderHeatmap('admin-stu-dash-heatmap', 'admin-stu-dash-heat-stats', d.sessions);
+  renderAdminStudentMatrix();
+}
+
+function renderAdminStudentMatrix() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+  const head = document.getElementById('admin-stu-matrix-head');
+  const body = document.getElementById('admin-stu-matrix-body');
+  const foot = document.getElementById('admin-stu-matrix-foot');
+  if (!head || !body || !foot) return;
+
+  const rangeVal = document.getElementById('admin-stu-matrix-range')?.value || '7';
+  const doneSessions = d.sessions.filter(s => s.status === 'done' && s.date);
+  const subjs = d.subjects || [];
+
+  if (subjs.length === 0) {
+    head.innerHTML = '<th>Date</th><th>Total</th>';
+    body.innerHTML = '<tr><td colspan="2" style="text-align:center;color:var(--muted);padding:18px;">No subjects recorded</td></tr>';
+    foot.innerHTML = '';
+    return;
+  }
+
+  let dateKeys = [];
+  if (rangeVal === 'all') {
+    const set = new Set(doneSessions.map(s => s.date));
+    dateKeys = Array.from(set).sort().reverse();
+    if (dateKeys.length === 0) dateKeys = [toDateKey(new Date())];
+  } else {
+    const days = parseInt(rangeVal, 10) || 7;
+    for (let i = 0; i < days; i++) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - i);
+      dateKeys.push(toDateKey(dt));
+    }
+  }
+
+  head.innerHTML = '<th>Date</th>' + subjs.map(s => `<th style="color:${adminColorForSubject(s, subjs)};">${escHtml(s.name)}</th>`).join('') + '<th>Total</th>';
+
+  const colTotals = subjs.map(() => 0);
+  let grandTotal = 0;
+
+  body.innerHTML = dateKeys.map(dk => {
+    let rowTotal = 0;
+    const cells = subjs.map((s, si) => {
+      const ms = doneSessions.filter(sess => sess.date === dk && matchSessionToSubject(sess, s)).reduce((a, b) => a + (b.duration || 0), 0);
+      rowTotal += ms;
+      colTotals[si] += ms;
+      return `<td>${ms > 0 ? `<span style="color:var(--text-bright);font-weight:600;">${formatHM(ms)}</span>` : '<span style="color:var(--muted2);">—</span>'}</td>`;
+    }).join('');
+    grandTotal += rowTotal;
+    return `<tr><td style="font-weight:600;white-space:nowrap;">${formatDateFriendly(dk)}</td>${cells}<td style="font-weight:700;color:var(--accent);">${rowTotal > 0 ? formatHM(rowTotal) : '—'}</td></tr>`;
+  }).join('');
+
+  foot.innerHTML = `<tr><td>Total</td>${colTotals.map(ms => `<td>${ms > 0 ? formatHM(ms) : '—'}</td>`).join('')}<td style="color:var(--accent3);">${formatHM(grandTotal)}</td></tr>`;
+}
+
+function setAdminAnalyticsRange(r) {
+  adminState.analyticsRange = r;
+  adminState.analyticsMonth = '';
+  const mSel = document.getElementById('admin-an-month-select');
+  if (mSel) mSel.value = '';
+  document.querySelectorAll('#admin-an-range-selector .range-btn').forEach(btn => {
+    btn.classList.toggle('active', String(btn.dataset.range) === String(r));
+  });
+  renderAdminStudentAnalytics();
+}
+
+function setAdminAnalyticsMonth(monthVal) {
+  adminState.analyticsMonth = monthVal || '';
+  if (adminState.analyticsMonth) {
+    document.querySelectorAll('#admin-an-range-selector .range-btn').forEach(b => b.classList.remove('active'));
+  } else {
+    document.querySelectorAll('#admin-an-range-selector .range-btn').forEach(btn => {
+      btn.classList.toggle('active', String(btn.dataset.range) === String(adminState.analyticsRange));
+    });
+  }
+  renderAdminStudentAnalytics();
+}
+
+function renderAdminDayLookup() {
+  const d = adminState.selectedStudent;
+  const dateKey = document.getElementById('admin-an-day-picker')?.value;
+  const box = document.getElementById('admin-an-day-result');
+  if (!d || !box) return;
+  if (!dateKey) { box.style.display = 'none'; return; }
+
+  const daySessions = d.sessions.filter(s => s.date === dateKey && s.status === 'done');
+  const totalMs = daySessions.reduce((a, s) => a + (s.duration || 0), 0);
+  const att = d.attendance.find(a => a.date === dateKey);
+  const statusBadge = att ? (att.status === 'present' ? 'Present' : att.status) : 'No check-in';
+
+  box.style.display = 'block';
+  box.innerHTML = `<div class="an-day-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+      <div>
+        <div style="font-weight:700;font-size:0.95rem;">${formatDateFriendly(dateKey)} (${dateKey})</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Attendance: ${escHtml(statusBadge)} · Total study: <strong>${formatHM(totalMs)}</strong></div>
+      </div>
+      <span class="admin-xp-pill">${daySessions.length} session${daySessions.length === 1 ? '' : 's'}</span>
+    </div>
+    ${daySessions.length === 0
+      ? '<div class="an-day-empty">No study sessions recorded on this day</div>'
+      : daySessions.map(s => {
+        const subj = d.subjects.find(x => x.id === s.subjectId);
+        const c = subj ? adminColorForSubject(subj, d.subjects) : '#8a8d93';
+        return `<div class="session-item">
+          <div class="session-dot done"></div>
+          <div class="session-info">
+            <div class="session-sub" style="color:${c};">${escHtml(subj ? subj.name : adminSubjectName(s.subjectId, d.subjects))}</div>
+            <div class="session-task">${escHtml(s.taskName || 'Study session')}</div>
+          </div>
+          <div class="session-dur">${formatHM(s.duration || 0)}</div>
+        </div>`;
+      }).join('')}
+  </div>`;
+}
+
+function renderAdminStudentAnalytics() {
+  const d = adminState.selectedStudent;
+  if (!d || typeof Chart === 'undefined') return;
+
+  // Populate month dropdown from student's sessions
+  const mSel = document.getElementById('admin-an-month-select');
+  if (mSel) {
+    const prev = adminState.analyticsMonth;
+    const monthsSet = new Set();
+    d.sessions.forEach(s => { if (s.status === 'done' && s.date && s.date.length >= 7) monthsSet.add(s.date.slice(0, 7)); });
+    const sortedMonths = Array.from(monthsSet).sort().reverse();
+    mSel.innerHTML = '<option value="">— Select Month —</option>' + sortedMonths.map(ym => {
+      const [y, m] = ym.split('-');
+      const lbl = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      return `<option value="${ym}" ${ym === prev ? 'selected' : ''}>${lbl}</option>`;
+    }).join('');
+  }
+
+  // Destroy previous analytics charts
+  ['anWeek', 'anSubj', 'anMonth', 'anWeekday', 'anCum', 'anTasks', 'anSessLen'].forEach(k => {
+    if (adminState.charts[k]) { try { adminState.charts[k].destroy(); } catch (e) {} delete adminState.charts[k]; }
+  });
+
+  const isSpecificMonth = Boolean(adminState.analyticsMonth);
+  let rangeSessions = [];
+  let rangeMs = 0;
+  let rangeLabelText = '';
+  let startDate = new Date();
+
+  const getStartForRange = () => {
+    const dt = new Date();
+    if (adminState.analyticsRange === 'all') {
+      const dates = d.sessions.filter(s => s.status === 'done' && s.date).map(s => s.date).sort();
+      return dates.length ? new Date(dates[0] + 'T00:00:00') : new Date(dt.getFullYear(), dt.getMonth() - 5, 1);
+    }
+    dt.setMonth(dt.getMonth() - Number(adminState.analyticsRange || 6));
+    return dt;
+  };
+
+  if (isSpecificMonth) {
+    const [yStr, mStr] = adminState.analyticsMonth.split('-');
+    startDate = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, 1);
+    rangeLabelText = startDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    rangeSessions = d.sessions.filter(s => s.status === 'done' && s.date && s.date.startsWith(adminState.analyticsMonth));
+    rangeMs = rangeSessions.reduce((a, s) => a + (s.duration || 0), 0);
+
+    const card = document.getElementById('admin-an-month-history-card');
+    const list = document.getElementById('admin-an-month-history-list');
+    if (card) card.style.display = 'block';
+    document.getElementById('admin-an-month-history-title').textContent = `${rangeLabelText} History`;
+    document.getElementById('admin-an-month-history-sub').textContent = `Total study time: ${formatHM(rangeMs)} across ${rangeSessions.length} session${rangeSessions.length !== 1 ? 's' : ''}`;
+    document.getElementById('admin-an-month-history-badge').textContent = `${rangeSessions.length} Session${rangeSessions.length !== 1 ? 's' : ''}`;
+    if (list) {
+      if (rangeSessions.length === 0) {
+        list.innerHTML = `<div class="empty-state"><div class="empty-icon">⏱</div><div class="empty-text">No study sessions in ${rangeLabelText}</div></div>`;
+      } else {
+        const grouped = {};
+        [...rangeSessions].reverse().forEach(s => { if (!grouped[s.date]) grouped[s.date] = []; grouped[s.date].push(s); });
+        list.innerHTML = Object.entries(grouped).map(([date, sessions]) => {
+          const dayMs = sessions.reduce((a, s) => a + (s.duration || 0), 0);
+          return `<div class="session-day">
+            <div class="session-day-header"><span>${formatDateFriendly(date)}</span><span>${formatHM(dayMs)}</span></div>
+            ${sessions.map(s => {
+              const subj = d.subjects.find(x => x.id === s.subjectId);
+              const c = subj ? adminColorForSubject(subj, d.subjects) : '#8a8d93';
+              return `<div class="session-item">
+                <div class="session-dot done"></div>
+                <div class="session-info">
+                  <div class="session-sub" style="color:${c};">${escHtml(subj ? subj.name : adminSubjectName(s.subjectId, d.subjects))}</div>
+                  <div class="session-task">${escHtml(s.taskName || 'Study session')}</div>
+                </div>
+                <div class="session-dur">${formatHM(s.duration || 0)}</div>
+              </div>`;
+            }).join('')}
+          </div>`;
+        }).join('');
+      }
+    }
+  } else {
+    startDate = getStartForRange();
+    const startKey = toDateKey(startDate);
+    rangeSessions = d.sessions.filter(s => s.status === 'done' && s.date >= startKey);
+    rangeMs = rangeSessions.reduce((a, s) => a + (s.duration || 0), 0);
+    const rangeLabels = { 1: 'Last 1 Month', 3: 'Last 3 Months', 6: 'Last 6 Months', 12: 'Last 1 Year', all: 'All Time' };
+    rangeLabelText = rangeLabels[adminState.analyticsRange] || 'Selected Range';
+    const card = document.getElementById('admin-an-month-history-card');
+    if (card) card.style.display = 'none';
+  }
+
+  const avgProgress = studentOverallProgress(d);
+  const taskTotal = d.tasks.length;
+  const taskDone = d.tasks.filter(t => t.status === 'completed').length;
+  const taskPct = taskTotal > 0 ? Math.round((taskDone / taskTotal) * 100) : 0;
+
+  document.getElementById('admin-an-range-label').textContent = rangeLabelText;
+  document.getElementById('admin-an-weekly-sub').textContent = rangeLabelText;
+  document.getElementById('admin-an-kpi-hours').textContent = formatHM(rangeMs);
+  document.getElementById('admin-an-kpi-sessions').textContent = String(rangeSessions.length);
+  document.getElementById('admin-an-kpi-progress').textContent = avgProgress + '%';
+  document.getElementById('admin-an-kpi-tasks').textContent = taskPct + '%';
+
+  const tick = '#8a8d93';
+  const grid = 'rgba(94, 156, 208, 0.07)';
+  const cOpts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: tick, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8, font: { size: 11, family: 'IBM Plex Sans', weight: '500' } } },
+      tooltip: { backgroundColor: 'rgba(21,21,22,0.95)', borderColor: 'rgba(94,156,208,0.4)', borderWidth: 1.5, padding: 10, cornerRadius: 10 }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: tick, font: { size: 10, family: 'IBM Plex Sans', weight: '600' } } },
+      y: { grid: { color: grid }, ticks: { color: tick, font: { size: 10, family: 'IBM Plex Sans' } }, beginAtZero: true }
+    }
+  };
+
+  // 1. Subject Performance
+  const subjCtx = document.getElementById('admin-an-subjects-chart');
+  if (subjCtx && d.subjects.length > 0) {
+    const colors = d.subjects.map(s => adminColorForSubject(s, d.subjects));
+    const subjData = isSpecificMonth
+      ? d.subjects.map(s => Math.round(rangeSessions.filter(sess => matchSessionToSubject(sess, s)).reduce((a, b) => a + (b.duration || 0), 0) / 3600000 * 10) / 10)
+      : d.subjects.map(s => calcSubjectProgress(s));
+    document.getElementById('admin-an-subjects-sub').textContent = isSpecificMonth ? `Hours studied in ${rangeLabelText}` : 'Progress % across every subject';
+    adminState.charts.anSubj = new Chart(subjCtx, {
+      type: 'bar',
+      data: {
+        labels: d.subjects.map(s => s.name),
+        datasets: [{ label: isSpecificMonth ? 'Hours Studied' : 'Progress %', data: subjData, backgroundColor: colors.map(c => c + 'cc'), borderRadius: 4, maxBarThickness: 38 }]
+      },
+      options: { ...cOpts, scales: { ...cOpts.scales, y: { ...cOpts.scales.y, max: isSpecificMonth ? undefined : 100 } } }
+    });
+  }
+
+  // 2. Study Hours Trend
+  const weekCtx = document.getElementById('admin-an-weekly-chart');
+  const titleEl = document.getElementById('admin-an-weekly-title');
+  if (weekCtx) {
+    let labels = [], data = [];
+    if (isSpecificMonth) {
+      const [yStr, mStr] = adminState.analyticsMonth.split('-');
+      const mYear = parseInt(yStr, 10), mMonth = parseInt(mStr, 10);
+      const daysInMonth = new Date(mYear, mMonth, 0).getDate();
+      const monthShort = new Date(mYear, mMonth - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+      if (titleEl) titleEl.textContent = `Daily Study Hours (${rangeLabelText})`;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = `${adminState.analyticsMonth}-${String(day).padStart(2, '0')}`;
+        labels.push(`${day} ${monthShort}`);
+        const ms = d.sessions.filter(s => s.date === key && s.status === 'done').reduce((a, s) => a + (s.duration || 0), 0);
+        data.push(Math.round(ms / 3600000 * 10) / 10);
+      }
+    } else {
+      const now = new Date();
+      const totalDays = Math.max(1, Math.round((now - startDate) / 86400000));
+      if (adminState.analyticsRange === 1 || totalDays <= 31) {
+        if (titleEl) titleEl.textContent = 'Daily Study Hours (Last 30 Days)';
+        for (let i = 29; i >= 0; i--) {
+          const dt = new Date(); dt.setDate(dt.getDate() - i);
+          const key = toDateKey(dt);
+          labels.push(dt.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }));
+          const ms = d.sessions.filter(s => s.date === key && s.status === 'done').reduce((a, s) => a + (s.duration || 0), 0);
+          data.push(Math.round(ms / 3600000 * 10) / 10);
+        }
+      } else if (totalDays <= 200) {
+        if (titleEl) titleEl.textContent = 'Weekly Study Hours';
+        const numWeeks = Math.ceil(totalDays / 7);
+        for (let w = numWeeks - 1; w >= 0; w--) {
+          const wEnd = new Date(); wEnd.setDate(wEnd.getDate() - (w * 7));
+          const wStart = new Date(wEnd); wStart.setDate(wStart.getDate() - 6);
+          labels.push(wStart.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }));
+          let ms = 0;
+          for (let dt = new Date(wStart); dt <= wEnd; dt.setDate(dt.getDate() + 1)) {
+            const key = toDateKey(dt);
+            ms += d.sessions.filter(s => s.date === key && s.status === 'done').reduce((a, s) => a + (s.duration || 0), 0);
+          }
+          data.push(Math.round(ms / 3600000 * 10) / 10);
+        }
+      } else {
+        if (titleEl) titleEl.textContent = 'Monthly Study Hours Trend';
+        const numMonths = Math.ceil(totalDays / 30);
+        for (let i = numMonths - 1; i >= 0; i--) {
+          const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+          labels.push(dt.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }));
+          const ms = d.sessions.filter(s => s.date && s.date.startsWith(key) && s.status === 'done').reduce((a, s) => a + (s.duration || 0), 0);
+          data.push(Math.round(ms / 3600000 * 10) / 10);
+        }
+      }
+    }
+    const areaGrad = weekCtx.getContext('2d').createLinearGradient(0, 0, 0, 200);
+    areaGrad.addColorStop(0, 'rgba(94,156,208,0.45)');
+    areaGrad.addColorStop(1, 'rgba(94,156,208,0.0)');
+    adminState.charts.anWeek = new Chart(weekCtx, {
+      type: 'line',
+      data: { labels, datasets: [{ label: 'Hours', data, borderColor: '#5e9cd0', borderWidth: 3, backgroundColor: areaGrad, fill: true, tension: 0.38, pointBackgroundColor: '#9cc4e4', pointRadius: labels.length > 25 ? 0 : 4 }] },
+      options: { ...cOpts, scales: { ...cOpts.scales, x: { ...cOpts.scales.x, ticks: { ...cOpts.scales.x.ticks, autoSkip: true, maxTicksLimit: 10 } }, y: { ...cOpts.scales.y, ticks: { ...cOpts.scales.y.ticks, callback: v => v + 'h' } } } }
+    });
+  }
+
+  // 3. Task Status Doughnut
+  const taskCtx = document.getElementById('admin-an-tasks-chart');
+  if (taskCtx) {
+    const done = d.tasks.filter(t => t.status === 'completed').length;
+    const pend = d.tasks.filter(t => t.status === 'pending').length;
+    const can = d.tasks.filter(t => t.status === 'cancelled').length;
+    adminState.charts.anTasks = new Chart(taskCtx, {
+      type: 'doughnut',
+      data: { labels: ['Completed', 'Pending', 'Cancelled'], datasets: [{ data: [done, pend, can], backgroundColor: ['#4a9e6b', '#c08b3e', '#c75f5f'], borderColor: '#1a1b1d', borderWidth: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: cOpts.plugins }
+    });
+  }
+
+  // 4. Monthly Study Hours
+  const monthCtx = document.getElementById('admin-an-monthly-chart');
+  if (monthCtx) {
+    const now = new Date();
+    const monthCount = isSpecificMonth ? 12 : (adminState.analyticsRange === 'all' ? Math.min(24, Math.max(3, Math.ceil((now - startDate) / 30 / 86400000))) : Math.max(3, Number(adminState.analyticsRange) || 6));
+    const months = [], data = [], barColors = [];
+    for (let i = monthCount - 1; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      months.push(dt.toLocaleDateString('en-US', { month: 'short' }));
+      const ms = d.sessions.filter(s => s.date && s.date.startsWith(key) && s.status === 'done').reduce((a, s) => a + (s.duration || 0), 0);
+      data.push(Math.round(ms / 3600000 * 10) / 10);
+      const isSelected = isSpecificMonth ? (key === adminState.analyticsMonth) : (i === 0);
+      barColors.push(isSelected ? '#5e9cd0' : 'rgba(94,156,208,0.32)');
+    }
+    adminState.charts.anMonth = new Chart(monthCtx, {
+      type: 'bar',
+      data: { labels: months, datasets: [{ label: 'Hours', data, backgroundColor: barColors, borderRadius: 4, maxBarThickness: 38 }] },
+      options: cOpts
+    });
+  }
+
+  // 5. Weekday Rhythm
+  const wdCtx = document.getElementById('admin-an-weekday-chart');
+  if (wdCtx) {
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const dayMs = new Array(7).fill(0);
+    const daySeen = Array.from({ length: 7 }, () => new Set());
+    rangeSessions.forEach(s => {
+      if (!s.date) return;
+      const dt = new Date(s.date + 'T00:00:00');
+      if (isNaN(dt.getTime())) return;
+      const i = (dt.getDay() + 6) % 7;
+      dayMs[i] += (s.duration || 0);
+      daySeen[i].add(s.date);
+    });
+    adminState.charts.anWeekday = new Chart(wdCtx, {
+      type: 'bar',
+      data: {
+        labels: dayLabels,
+        datasets: [
+          { label: 'Total hours', data: dayMs.map(ms => Math.round(ms / 3600000 * 10) / 10), backgroundColor: 'rgba(94,156,208,0.72)', borderRadius: 5, maxBarThickness: 34, order: 2 },
+          { label: 'Avg per active day', type: 'line', data: dayMs.map((ms, i) => daySeen[i].size ? Math.round((ms / daySeen[i].size / 3600000) * 10) / 10 : 0), yAxisID: 'y1', borderColor: '#d4a45a', backgroundColor: '#d4a45a', borderWidth: 2.5, tension: 0.35, pointRadius: 3.5, order: 1 }
+        ]
+      },
+      options: { ...cOpts, scales: { x: cOpts.scales.x, y: { ...cOpts.scales.y, ticks: { ...cOpts.scales.y.ticks, callback: v => v + 'h' } }, y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { color: '#d4a45a', font: { size: 10 }, callback: v => v + 'h' } } } }
+    });
+  }
+
+  // 6. Cumulative Study Time
+  const cumCtx = document.getElementById('admin-an-cumulative-chart');
+  if (cumCtx) {
+    const byDay = {};
+    rangeSessions.forEach(s => { if (s.date) byDay[s.date] = (byDay[s.date] || 0) + (s.duration || 0); });
+    const keys = Object.keys(byDay).sort();
+    let running = 0;
+    const cumLabels = [], cumData = [];
+    keys.forEach(k => {
+      running += byDay[k];
+      cumLabels.push(new Date(k + 'T00:00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }));
+      cumData.push(Math.round(running / 3600000 * 10) / 10);
+    });
+    const cumGrad = cumCtx.getContext('2d').createLinearGradient(0, 0, 0, 270);
+    cumGrad.addColorStop(0, 'rgba(74,158,107,0.42)');
+    cumGrad.addColorStop(1, 'rgba(74,158,107,0.0)');
+    adminState.charts.anCum = new Chart(cumCtx, {
+      type: 'line',
+      data: { labels: cumLabels, datasets: [{ label: 'Cumulative hours', data: cumData, borderColor: '#6bbd8a', borderWidth: 3, backgroundColor: cumGrad, fill: true, tension: 0.32, pointRadius: keys.length > 40 ? 0 : 3 }] },
+      options: { ...cOpts, scales: { x: { ...cOpts.scales.x, ticks: { ...cOpts.scales.x.ticks, autoSkip: true, maxTicksLimit: 8 } }, y: { ...cOpts.scales.y, ticks: { ...cOpts.scales.y.ticks, callback: v => v + 'h' } } } }
+    });
+  }
+
+  // 7. Session Length Distribution
+  const slCtx = document.getElementById('admin-an-sessionlen-chart');
+  if (slCtx) {
+    const buckets = [
+      { label: '< 30 min', min: 0, max: 30, color: 'rgba(94,156,208,0.45)' },
+      { label: '30–60 min', min: 30, max: 60, color: 'rgba(94,156,208,0.72)' },
+      { label: '1–2 h', min: 60, max: 120, color: 'rgba(107,189,138,0.75)' },
+      { label: '2–3 h', min: 120, max: 180, color: 'rgba(212,164,90,0.82)' },
+      { label: '3 h +', min: 180, max: Infinity, color: 'rgba(199,95,95,0.82)' }
+    ];
+    const counts = buckets.map(() => 0);
+    rangeSessions.forEach(s => {
+      const mins = (s.duration || 0) / 60000;
+      const idx = buckets.findIndex(b => mins >= b.min && mins < b.max);
+      if (idx >= 0) counts[idx]++;
+    });
+    adminState.charts.anSessLen = new Chart(slCtx, {
+      type: 'bar',
+      data: { labels: buckets.map(b => b.label), datasets: [{ label: 'Sessions', data: counts, backgroundColor: buckets.map(b => b.color), borderRadius: 5, maxBarThickness: 26 }] },
+      options: { ...cOpts, indexAxis: 'y', plugins: { ...cOpts.plugins, legend: { display: false } }, scales: { x: { ...cOpts.scales.y, ticks: { ...cOpts.scales.y.ticks, precision: 0 } }, y: cOpts.scales.x } }
+    });
+  }
+}
+
+function renderAdminStudentXP() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+  const g = normalizeStudentGamification(d.gamification);
+  const info = gamLevelInfo(g.xp);
+  const streak = Math.max(calcStreakFromSessions(d.sessions), g.currentStreak || 0);
+
+  document.getElementById('admin-xp-level-badge').textContent = `${info.badge} Level ${info.level} — ${info.title}`;
+  document.getElementById('admin-xp-label').textContent = info.next
+    ? `${info.xpInLevel} / ${info.xpToNext} XP to next level`
+    : 'MAX LEVEL 👑';
+  document.getElementById('admin-xp-bar').style.width = info.pct + '%';
+  document.getElementById('admin-xp-streak-chip').innerHTML = STREAK_ICON + streak + ' day streak';
+
+  document.getElementById('admin-xp-stat-xp').textContent = g.xp.toLocaleString();
+  document.getElementById('admin-xp-stat-level').textContent = info.level;
+  document.getElementById('admin-xp-stat-streak').textContent = (g.bestStreak || 0) + 'd';
+  document.getElementById('admin-xp-stat-trophies').textContent = Object.keys(g.trophies || {}).length + ' / ' + GAM_TROPHIES.length;
+
+  const grid = document.getElementById('admin-xp-trophy-grid');
+  if (grid) {
+    grid.innerHTML = GAM_TROPHIES.map(def => {
+      const earned = g.trophies[def.id];
+      const ds = earned && earned.earnedAt ? new Date(earned.earnedAt).toLocaleDateString() : '';
+      return `<div class="trophy-card ${earned ? 'earned' : 'locked'}">
+        <span class="tc-icon">${def.icon}</span>
+        <div class="tc-name">${def.name}</div>
+        <div class="tc-desc">${def.desc}</div>
+        <div class="tc-date">${earned ? '✅ ' + ds : '🔒 Locked'}</div>
+      </div>`;
+    }).join('');
+  }
+
+  const logEl = document.getElementById('admin-xp-log');
+  if (logEl) {
+    const log = g.xpLog || [];
+    if (log.length === 0) {
+      logEl.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;text-align:center;padding:20px;">No XP events recorded yet</div>';
+    } else {
+      logEl.innerHTML = log.map(e => {
+        const dtStr = e.date ? new Date(e.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        return `<div class="xp-log-row">
+          <span>${escHtml(e.reason)} <span style="color:var(--muted2);font-size:0.74rem;margin-left:6px;">${escHtml(dtStr)}</span></span>
+          <span style="color:#5e9cd0;font-weight:700;">+${e.amount} XP</span>
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+function renderAdminStudentProfile() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+  const initials = (d.name || d.email || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  const totalTopics = d.subjects.reduce((a, s) => a + (s.topics ? s.topics.length : 0), 0);
+  const doneTopics = d.subjects.reduce((a, s) => a + (s.topics ? s.topics.filter(t => t.done).length : 0), 0);
+  const pct = studentOverallProgress(d);
+  const doneSessions = d.sessions.filter(s => s.status === 'done').length;
+  const totalMs = studentTotalStudyMs(d);
+  const totalHrs = Math.round(totalMs / 3600000 * 10) / 10;
+
+  const now = new Date();
+  const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const daysPresent = d.attendance.filter(a => a.date && a.date.startsWith(monthStr) && a.status === 'present').length;
+
+  document.getElementById('admin-pf-avatar').textContent = initials;
+  document.getElementById('admin-pf-name').textContent = d.name || '—';
+  document.getElementById('admin-pf-email').textContent = d.email || '—';
+  document.getElementById('admin-pf-stat-subjects').textContent = d.subjects.length;
+  document.getElementById('admin-pf-stat-topics').textContent = doneTopics;
+  document.getElementById('admin-pf-stat-sessions').textContent = doneSessions;
+  document.getElementById('admin-pf-stat-hours').textContent = totalHrs + 'h';
+
+  document.getElementById('admin-pf-info-name').textContent = d.name || '—';
+  document.getElementById('admin-pf-info-email').textContent = d.email || '—';
+  document.getElementById('admin-pf-info-login').textContent = d.lastLogin ? new Date(d.lastLogin).toLocaleString() : '—';
+  document.getElementById('admin-pf-info-present').textContent = daysPresent + ' day' + (daysPresent !== 1 ? 's' : '');
+  document.getElementById('admin-pf-info-progress').textContent = pct + '%';
+  document.getElementById('admin-pf-info-created').textContent = d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '—';
+  document.getElementById('admin-pf-info-uid').textContent = d.uid || '—';
+
+  const listEl = document.getElementById('admin-pf-subject-list');
+  if (listEl) {
+    if (d.subjects.length === 0) {
+      listEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;padding:8px 0;">No subjects yet</div>';
+    } else {
+      listEl.innerHTML = d.subjects.map(s => {
+        const total = s.topics ? s.topics.length : 0;
+        const done = s.topics ? s.topics.filter(t => t.done).length : 0;
+        const p = calcSubjectProgress(s);
+        const color = adminColorForSubject(s, d.subjects);
+        return `<div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:0.85rem;font-weight:600;color:var(--text);">${escHtml(s.name)}</span>
+            <span style="font-size:0.78rem;color:var(--muted);">${done}/${total} &nbsp;${p}%</span>
+          </div>
+          <div style="height:7px;background:var(--bg3);border-radius:99px;overflow:hidden;">
+            <div style="height:100%;width:${p}%;background:${color};border-radius:99px;"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  renderHeatmap('admin-pf-heatmap', 'admin-pf-heat-stats', d.sessions);
+}
+
+function renderAdminStudentSubjects() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+  const subjs = d.subjects || [];
+  const totalTopics = subjs.reduce((a, s) => a + (s.topics ? s.topics.length : 0), 0);
+  const doneTopics = subjs.reduce((a, s) => a + (s.topics ? s.topics.filter(t => t.done).length : 0), 0);
+  const avg = studentOverallProgress(d);
+  const totalMs = studentTotalStudyMs(d);
+
+  document.getElementById('admin-sub-summary').innerHTML = `
+    <div class="subj-sum"><div class="subj-sum-val">${subjs.length}</div><div class="subj-sum-lbl">Subjects</div></div>
+    <div class="subj-sum"><div class="subj-sum-val">${doneTopics} / ${totalTopics}</div><div class="subj-sum-lbl">Topics done</div></div>
+    <div class="subj-sum"><div class="subj-sum-val">${avg}%</div><div class="subj-sum-lbl">Avg progress</div></div>
+    <div class="subj-sum"><div class="subj-sum-val">${formatHM(totalMs)}</div><div class="subj-sum-lbl">Study time</div></div>
+  `;
+
+  const listEl = document.getElementById('admin-sub-list');
+  if (!listEl) return;
+  if (subjs.length === 0) {
+    listEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📚</div><div class="empty-text">No subjects added yet</div></div>';
+    return;
+  }
+  listEl.innerHTML = subjs.map(s => {
+    const c = adminColorForSubject(s, subjs);
+    const pct = calcSubjectProgress(s);
+    const topics = s.topics || [];
+    const done = topics.filter(t => t.done).length;
+    const subjMs = d.sessions.filter(sess => sess.status === 'done' && matchSessionToSubject(sess, s)).reduce((a, b) => a + (b.duration || 0), 0);
+    return `<div class="admin-subject-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+        <div style="font-size:0.98rem;font-weight:700;color:${c};">● ${escHtml(s.name)}</div>
+        <div style="font-size:0.8rem;color:var(--muted);">${done}/${topics.length} topics · ${pct}% · ${formatHM(subjMs)} studied</div>
+      </div>
+      <div style="height:6px;background:var(--bg2);border-radius:99px;overflow:hidden;">
+        <div style="height:100%;width:${pct}%;background:${c};border-radius:99px;"></div>
+      </div>
+      ${topics.length > 0 ? `<div class="admin-topics-grid">${topics.map(t => `
+        <div class="admin-topic-chip ${t.done ? 'done' : ''}">
+          <span>${t.done ? '✅' : '⬜'}</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(t.name || t.title || 'Topic')}</span>
+        </div>`).join('')}</div>` : '<div style="font-size:0.78rem;color:var(--muted2);margin-top:8px;">No topics in this subject</div>'}
+    </div>`;
+  }).join('');
+}
+
+function renderAdminStudentTasks() {
+  const d = adminState.selectedStudent;
+  const listEl = document.getElementById('admin-task-list');
+  if (!d || !listEl) return;
+
+  const q = (document.getElementById('admin-task-search')?.value || '').trim().toLowerCase();
+  const statusF = document.getElementById('admin-task-status-filter')?.value || '';
+
+  const filtered = d.tasks.filter(t => {
+    if (statusF && t.status !== statusF) return false;
+    if (q && !(t.name || '').toLowerCase().includes(q) && !adminSubjectName(t.subjectId, d.subjects).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">No tasks found</div></div>';
+    return;
+  }
+
+  listEl.innerHTML = `<div class="admin-table-wrap"><table class="admin-table" style="min-width:600px;">
+    <thead><tr><th>Task</th><th>Subject</th><th>Priority</th><th>Deadline</th><th>Status</th></tr></thead>
+    <tbody>${filtered.map(t => {
+      const subj = d.subjects.find(x => x.id === t.subjectId);
+      const c = subj ? adminColorForSubject(subj, d.subjects) : 'var(--muted)';
+      const stColor = t.status === 'completed' ? 'var(--success-text)' : (t.status === 'cancelled' ? 'var(--danger-text)' : 'var(--warn-text)');
+      return `<tr style="cursor:default;">
+        <td style="font-weight:600;">${escHtml(t.name)}</td>
+        <td style="color:${c};">${escHtml(adminSubjectName(t.subjectId, d.subjects))}</td>
+        <td style="text-transform:capitalize;">${escHtml(t.priority || 'medium')}</td>
+        <td>${t.deadline ? formatDeadline(t.deadline) : '—'}</td>
+        <td style="color:${stColor};font-weight:600;text-transform:capitalize;">${escHtml(t.status || 'pending')}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function shiftAdminAttMonth(delta) {
+  adminState.attMonthOffset += delta;
+  if (adminState.attMonthOffset > 0) adminState.attMonthOffset = 0;
+  renderAdminStudentAttendance();
+}
+
+function renderAdminStudentAttendance() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+
+  const now = new Date();
+  const viewDate = new Date(now.getFullYear(), now.getMonth() + adminState.attMonthOffset, 1);
+  const year = viewDate.getFullYear(), month = viewDate.getMonth();
+  const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const monthLabel = viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const isCurrentMonth = adminState.attMonthOffset === 0;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const daysElapsed = isCurrentMonth ? now.getDate() : daysInMonth;
+  const todayKey = toDateKey(now);
+
+  document.getElementById('admin-att-month-title').textContent = monthLabel;
+  document.getElementById('admin-att-month-label').textContent = monthLabel;
+  const nextBtn = document.getElementById('admin-att-next-btn');
+  if (nextBtn) nextBtn.disabled = isCurrentMonth;
+
+  const leaveDates = new Set();
+  d.leaves.forEach(l => {
+    let dt = new Date(l.startDate + 'T00:00:00');
+    const endDt = new Date(l.endDate + 'T00:00:00');
+    while (dt <= endDt) { leaveDates.add(toDateKey(dt)); dt.setDate(dt.getDate() + 1); }
+  });
+
+  let present = 0, leave = 0, absent = 0;
+  const firstDay = new Date(year, month, 1).getDay();
+  let cal = '';
+  for (let i = 0; i < firstDay; i++) cal += '<div class="att-day" style="background:transparent;"></div>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = `${monthStr}-${String(day).padStart(2, '0')}`;
+    const isFuture = key > todayKey;
+    let cls = 'att-day';
+    if (isFuture) cls += ' future';
+    else if (leaveDates.has(key)) { cls += ' leave'; leave++; }
+    else if (d.attendance.find(a => a.date === key && a.status === 'present')) { cls += ' present'; present++; }
+    else { cls += ' absent'; absent++; }
+    if (key === todayKey) cls += ' today';
+    cal += `<div class="${cls}">${day}</div>`;
+  }
+  document.getElementById('admin-att-calendar').innerHTML = cal;
+
+  const rate = daysElapsed > 0 ? Math.min(100, Math.round(((present + leave) / daysElapsed) * 100)) : 0;
+  document.getElementById('admin-att-present').textContent = present;
+  document.getElementById('admin-att-leave').textContent = leave;
+  document.getElementById('admin-att-absent').textContent = absent;
+  document.getElementById('admin-att-rate-text').textContent = rate + '%';
+  const ring = document.getElementById('admin-att-ring-circle');
+  if (ring) {
+    const circ = 2 * Math.PI * 45;
+    ring.style.strokeDasharray = String(circ);
+    ring.style.strokeDashoffset = String(circ - (rate / 100) * circ);
+  }
+
+  const histEl = document.getElementById('admin-att-history');
+  if (histEl) {
+    const monthRecs = d.attendance.filter(a => a.date && a.date.startsWith(monthStr)).sort((a, b) => b.date.localeCompare(a.date));
+    histEl.innerHTML = monthRecs.length === 0
+      ? '<div style="color:var(--muted);font-size:0.82rem;padding:12px 0;">No check-in records this month</div>'
+      : monthRecs.map(a => `<div class="pf-row">
+          <span class="pf-row-lbl">${formatDateFriendly(a.date)} (${a.date})</span>
+          <span class="pf-row-val" style="font-size:0.8rem;">In: ${escHtml(a.loginTime || '—')} · Out: ${escHtml(a.logoutTime || '—')}</span>
+        </div>`).join('');
+  }
+
+  const leavesEl = document.getElementById('admin-att-leaves');
+  if (leavesEl) {
+    leavesEl.innerHTML = d.leaves.length === 0
+      ? '<div style="color:var(--muted);font-size:0.82rem;padding:12px 0;">No leaves applied</div>'
+      : [...d.leaves].reverse().map(l => `<div class="leave-item">
+          <div><div class="leave-dates">${formatDeadline(l.startDate)} – ${formatDeadline(l.endDate)}</div><div class="leave-reason">${escHtml(l.reason)}</div></div>
+          <div class="leave-badge">Leave</div>
+        </div>`).join('');
+  }
+}
+
+function renderAdminStudentSessionsAndNotes() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+
+  const timersEl = document.getElementById('admin-active-timers');
+  if (timersEl) {
+    if (!d.activeTimers || d.activeTimers.length === 0) {
+      timersEl.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">No active or pending timers</div>';
+    } else {
+      timersEl.innerHTML = d.activeTimers.map(t => `<div class="session-item">
+        <div class="session-dot ${t.status === 'running' ? 'done' : 'pending'}"></div>
+        <div class="session-info">
+          <div class="session-sub">${escHtml(adminSubjectName(t.subjectId, d.subjects))}</div>
+          <div class="session-task">${escHtml(t.taskName || 'Timer')} · <span style="text-transform:capitalize;">${escHtml(t.status || 'paused')}</span></div>
+        </div>
+        <div class="session-dur">${formatHM(t.elapsed || 0)}</div>
+      </div>`).join('');
+    }
+  }
+
+  const sessEl = document.getElementById('admin-session-history');
+  if (sessEl) {
+    if (d.sessions.length === 0) {
+      sessEl.innerHTML = '<div class="empty-state"><div class="empty-icon">⏱</div><div class="empty-text">No sessions recorded</div></div>';
+    } else {
+      const grouped = {};
+      [...d.sessions].reverse().forEach(s => { if (!grouped[s.date]) grouped[s.date] = []; grouped[s.date].push(s); });
+      sessEl.innerHTML = Object.entries(grouped).slice(0, 50).map(([date, sessions]) => {
+        const totalMs = sessions.filter(s => s.status === 'done').reduce((a, s) => a + (s.duration || 0), 0);
+        return `<div class="session-day">
+          <div class="session-day-header"><span>${formatDateFriendly(date)}</span><span>${formatHM(totalMs)}</span></div>
+          ${sessions.map(s => {
+            const subj = d.subjects.find(x => x.id === s.subjectId);
+            const c = subj ? adminColorForSubject(subj, d.subjects) : '#8a8d93';
+            return `<div class="session-item">
+              <div class="session-dot ${s.status}"></div>
+              <div class="session-info">
+                <div class="session-sub" style="color:${c};">${escHtml(subj ? subj.name : adminSubjectName(s.subjectId, d.subjects))}</div>
+                <div class="session-task">${escHtml(s.taskName || 'Study session')}</div>
+              </div>
+              <div class="session-dur">${s.status === 'done' ? formatHM(s.duration || 0) : escHtml(s.status || '')}</div>
+            </div>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+  }
+
+  const notesEl = document.getElementById('admin-notes-list');
+  if (notesEl) {
+    if (d.notes.length === 0) {
+      notesEl.innerHTML = '<div class="empty-state"><div class="empty-icon">🗒</div><div class="empty-text">No notes saved</div></div>';
+    } else {
+      notesEl.innerHTML = [...d.notes].reverse().map(n => {
+        const meta = NOTE_TYPE_META[n.type] || NOTE_TYPE_META.note;
+        return `<div style="padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;">
+          <div style="font-size:0.85rem;font-weight:600;">${meta.icon} ${escHtml(n.title)} ${n.pinned ? '<span style="font-size:0.7rem;color:var(--accent);">📌</span>' : ''}</div>
+          ${n.content ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;white-space:pre-wrap;">${escHtml(n.content)}</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+async function renderAdminStudentSocial() {
+  const d = adminState.selectedStudent;
+  if (!d) return;
+  const friendsEl = document.getElementById('admin-friends-list');
+  const postsEl = document.getElementById('admin-posts-list');
+
+  if (adminState.socialLoadedFor !== d.uid) {
+    if (friendsEl) friendsEl.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">Loading friends…</div>';
+    if (postsEl) postsEl.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">Loading posts…</div>';
+    try {
+      const [frSnap, allPosts] = await Promise.all([
+        window._db.collection('friends').doc(d.uid).collection('list').get().catch(() => null),
+        fbLoadShared('posts').catch(() => [])
+      ]);
+      adminState.friends = frSnap ? frSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() })) : [];
+      const postsArr = Array.isArray(allPosts) ? allPosts : [];
+      adminState.posts = postsArr.filter(p =>
+        p.uid === d.uid ||
+        (p.authorEmail && d.email && p.authorEmail.toLowerCase() === d.email.toLowerCase()) ||
+        (p.author && d.name && p.author.toLowerCase() === d.name.toLowerCase())
+      );
+      adminState.socialLoadedFor = d.uid;
+    } catch (e) {}
+  }
+
+  if (friendsEl) {
+    friendsEl.innerHTML = adminState.friends.length === 0
+      ? '<div style="color:var(--muted);font-size:0.82rem;padding:12px 0;">No friends added yet</div>'
+      : adminState.friends.map(f => `<div class="pf-row">
+          <span class="pf-row-lbl" style="color:var(--text);font-weight:600;">${escHtml(f.displayName || f.name || f.email || f.uid)}</span>
+          <span class="pf-row-val" style="font-family:var(--font-mono);font-size:0.75rem;">${escHtml(f.email || '')}</span>
+        </div>`).join('');
+  }
+
+  if (postsEl) {
+    postsEl.innerHTML = adminState.posts.length === 0
+      ? '<div style="color:var(--muted);font-size:0.82rem;padding:12px 0;">No community posts by this student</div>'
+      : adminState.posts.map(p => `<div style="padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;">
+          <div style="font-size:0.74rem;color:var(--muted2);margin-bottom:4px;">${escHtml(p.createdAt ? new Date(p.createdAt).toLocaleString() : '')}</div>
+          <div style="font-size:0.84rem;color:var(--text);white-space:pre-wrap;">${escHtml(p.description || p.text || '')}</div>
+        </div>`).join('');
+  }
+}
+
 // ===================== EXPORT =====================
 function exportData() {
   const data = {
@@ -11030,7 +12908,12 @@ function closeModal(id) {
 }
 // Close on overlay click
 document.querySelectorAll('.modal-overlay').forEach(overlay => {
-  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) {
+      if (overlay.id === 'admin-student-modal') closeAdminStudentModal();
+      else overlay.classList.remove('open');
+    }
+  });
 });
 
 // ===================== TOAST =====================
@@ -11488,6 +13371,11 @@ document.addEventListener('keydown', e => {
     toggleCmdk();
     return;
   }
+  if (e.key === 'Escape' && document.getElementById('admin-student-modal')?.classList.contains('open')) {
+    e.preventDefault();
+    closeAdminStudentModal();
+    return;
+  }
   if (!cmdkIsOpen()) return;
   if (e.key === 'Escape')         { e.preventDefault(); closeCmdk(); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); cmdkHighlight(_cmdkSel + 1); }
@@ -11767,13 +13655,25 @@ function heatLevel(ms) {
   return 4;
 }
 
-function studyMsByDate() {
+function studyMsByDate(sessionsList) {
   const map = {};
-  (state.sessions || []).forEach(s => {
+  (sessionsList || state.sessions || []).forEach(s => {
     if (s.status !== 'done') return;
     map[s.date] = (map[s.date] || 0) + (s.duration || 0);
   });
   return map;
+}
+
+function calcStreakFromSessions(sessionsList) {
+  const studyDays = new Set((sessionsList || []).filter(s => s.status === 'done').map(s => s.date));
+  let streak = 0;
+  let cursor = new Date();
+  if (!studyDays.has(toDateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (studyDays.has(toDateKey(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
 }
 
 // Sizes heatmap cells so the grid fills the card instead of leaving dead space
@@ -11793,10 +13693,11 @@ window.addEventListener('resize', () => {
   _heatFitTimer = setTimeout(() => document.querySelectorAll('.heat').forEach(fitHeatmap), 180);
 });
 
-function renderHeatmap(mountId, statsId) {
+function renderHeatmap(mountId, statsId, sessionsOverride) {
   const mount = document.getElementById(mountId);
   if (!mount) return;
-  const byDate = studyMsByDate();
+  const srcSessions = sessionsOverride !== undefined ? sessionsOverride : state.sessions;
+  const byDate = studyMsByDate(srcSessions);
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const end = new Date(today);
@@ -11879,7 +13780,7 @@ function renderHeatmap(mountId, statsId) {
     stats.innerHTML = `
       <div class="heat-stat"><b>${Math.round(totalMs / 3600000)}h</b>studied</div>
       <div class="heat-stat"><b>${daysStudied}</b>active days</div>
-      <div class="heat-stat"><b>${calcStreak()}</b>current streak</div>
+      <div class="heat-stat"><b>${calcStreakFromSessions(srcSessions)}</b>current streak</div>
       <div class="heat-stat"><b>${best}</b>best streak</div>`;
   }
 }
