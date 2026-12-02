@@ -6679,6 +6679,31 @@ const REMOVED_COLLEGE_SUBJECT_NAMES = [
   'Software Engineering & OO Design'
 ];
 
+function cleanDuplicateGeneralSubjects() {
+  if (!state.subjects || !Array.isArray(state.subjects)) return;
+  const spamSubs = state.subjects.filter(
+    s => s && s.name === 'General Subject' && (!s.topics || s.topics.length === 0)
+  );
+  if (spamSubs.length < 2) return;
+  const spamIds = new Set(spamSubs.map(s => s.id));
+  state.subjects = state.subjects.filter(s => !spamIds.has(s.id));
+  let sessChanged = false;
+  if (Array.isArray(state.sessions)) {
+    state.sessions.forEach(s => {
+      if (s && spamIds.has(s.subjectId)) { s.subjectId = 'general'; sessChanged = true; }
+    });
+  }
+  let tasksChanged = false;
+  if (Array.isArray(state.tasks)) {
+    state.tasks.forEach(t => {
+      if (t && spamIds.has(t.subjectId)) { t.subjectId = 'general'; tasksChanged = true; }
+    });
+  }
+  saveData('subjects');
+  if (sessChanged) saveData('sessions');
+  if (tasksChanged) saveData('tasks');
+}
+
 function removeCollegeSubjects() {
   if (!state.subjects || !Array.isArray(state.subjects)) return;
   const removedIds = new Set(
@@ -6686,13 +6711,15 @@ function removeCollegeSubjects() {
       .filter(s => REMOVED_COLLEGE_SUBJECT_NAMES.includes(s.name))
       .map(s => s.id)
   );
-  if (removedIds.size === 0) return;
-  state.subjects = state.subjects.filter(s => !removedIds.has(s.id));
-  if (state.tasks && Array.isArray(state.tasks)) {
-    state.tasks = state.tasks.filter(t => !removedIds.has(t.subjectId));
-    saveData('tasks');
+  if (removedIds.size > 0) {
+    state.subjects = state.subjects.filter(s => !removedIds.has(s.id));
+    if (state.tasks && Array.isArray(state.tasks)) {
+      state.tasks = state.tasks.filter(t => !removedIds.has(t.subjectId));
+      saveData('tasks');
+    }
+    saveData('subjects');
   }
-  saveData('subjects');
+  cleanDuplicateGeneralSubjects();
 }
 
 // ===================== DAILY SUBJECT STUDY MATRIX TABLE JS =====================
@@ -6701,22 +6728,29 @@ function removeCollegeSubjects() {
 
 // ===================== DYNAMIC SUBJECT & MATRIX HANDLERS (V3 FIXED) =====================
 function getMatrixVisibleSubjects() {
-  // 1. Auto-register any missing subjects from completed sessions
+  // 1. Auto-register missing named subjects from completed sessions (never duplicate General Subject for subj_* IDs)
   if (state.sessions && Array.isArray(state.sessions)) {
+    let subjAdded = false;
+    let sessRemapped = false;
     state.sessions.filter(s => s.status === 'done').forEach(s => {
-      const rawSubj = s.subjectId;
-      if (!rawSubj) return;
-      const exists = state.subjects.some(sub => sub.id === rawSubj || sub.name.toLowerCase() === String(rawSubj).toLowerCase());
-      if (!exists) {
-        const newId = 'subj_' + Date.now() + '_' + Math.floor(Math.random()*1000);
-        const name = String(rawSubj).startsWith('subj_') ? 'General Subject' : String(rawSubj);
+      const rawSubj = String(s.subjectId || '').trim();
+      if (!rawSubj || rawSubj.toLowerCase() === 'general' || rawSubj.startsWith('subj_')) return;
+      if (REMOVED_COLLEGE_SUBJECT_NAMES.includes(rawSubj)) return;
+      let match = state.subjects.find(sub => sub.id === rawSubj || sub.name.toLowerCase() === rawSubj.toLowerCase());
+      if (!match) {
+        const newId = 'subj_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
         const color = SUBJECT_COLORS[state.subjects.length % SUBJECT_COLORS.length];
-        state.subjects.push({ id: newId, name, color, topics: [] });
-        saveData('subjects');
-        s.subjectId = newId;
-        saveData('sessions');
+        match = { id: newId, name: rawSubj, color, topics: [] };
+        state.subjects.push(match);
+        subjAdded = true;
+      }
+      if (s.subjectId !== match.id) {
+        s.subjectId = match.id;
+        sessRemapped = true;
       }
     });
+    if (subjAdded) saveData('subjects');
+    if (sessRemapped) saveData('sessions');
   }
 
   // 2. Get user explicitly hidden subjects set
@@ -8162,6 +8196,13 @@ let state = {
 function init() {
   initTheme();
   startClock();
+  // Auto-expand Admin sign-in if opened via #admin or ?admin
+  try {
+    if (location.hash === '#admin' || new URLSearchParams(location.search).has('admin')) {
+      const det = document.getElementById('login-admin-details');
+      if (det) det.open = true;
+    }
+  } catch (e) {}
   // Wait for Firebase auth state — _onFirebaseLogin / _onFirebaseLogout are set below
   window._onFirebaseLogin = async (fbUser) => {
     window._fbUid = fbUser.uid;
@@ -8169,7 +8210,7 @@ function init() {
     // ── Static owner & admin check (email-based, no Firestore needed) ──
     const OWNER_EMAIL = 'owner@gmail.com';
     const ADMIN_EMAIL = window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com';
-    const emailLower = (fbUser.email || '').toLowerCase();
+    const emailLower = (fbUser.email || (fbUser.providerData && fbUser.providerData[0] && fbUser.providerData[0].email) || '').toLowerCase();
     const viaGoogle = fbUser.providerData.some(p => p.providerId === 'google.com');
     if (emailLower === ADMIN_EMAIL) {
       window._fbDisplayName = 'Admin';
@@ -8225,6 +8266,8 @@ function init() {
   window._onFirebaseLogout = () => {
     state.user = null;
     S.del('los_admin_session');
+    document.title = 'LearnOS — Personal Learning System';
+    try { if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     document.getElementById('app').classList.remove('visible');
     document.getElementById('owner-panel').classList.remove('visible');
     document.getElementById('admin-panel')?.classList.remove('visible');
@@ -8455,7 +8498,25 @@ function healUserData() {
   if (sessChanged) saveData('sessions');
 }
 
+const USER_CACHE_KEYS = [
+  'los_subjects_cache', 'los_tasks_cache', 'los_sessions_cache',
+  'los_attendance_cache', 'los_leaves_cache', 'los_notes_cache',
+  'los_activeTimers_cache', 'los_gamification_cache',
+  'los_matrix_cols_cache', 'los_matrix_hidden_cache'
+];
+
+function clearUserLocalCaches() {
+  USER_CACHE_KEYS.forEach(k => S.del(k));
+  S.del('los_cache_uid');
+}
+
 async function loadAllData() {
+  // Prevent cross-account data leaks when switching accounts on the same browser
+  const cachedUid = S.get('los_cache_uid');
+  if (cachedUid && window._fbUid && cachedUid !== window._fbUid) {
+    clearUserLocalCaches();
+  }
+
   function withTimeout(promise, ms, fallback) {
     return Promise.race([
       promise,
@@ -8510,6 +8571,7 @@ async function loadAllData() {
   state.gamification = cloudGam || localGam || null;
 
   // Immediately write merged state to local caches
+  if (window._fbUid) S.set('los_cache_uid', window._fbUid);
   S.set('los_subjects_cache', state.subjects);
   S.set('los_tasks_cache', state.tasks);
   S.set('los_sessions_cache', state.sessions);
@@ -8962,6 +9024,15 @@ async function doLogout(auto = false) {
   document.getElementById('logout-banner').style.display = 'none';
   if (auto) showToast('Session ended. Good night! 🌙', 'success');
   state.user = null;
+  state.subjects = [];
+  state.tasks = [];
+  state.sessions = [];
+  state.attendance = [];
+  state.leaves = [];
+  state.notes = [];
+  state.activeTimers = [];
+  state.gamification = null;
+  clearUserLocalCaches();
   // Sign out of Firebase — user must re-enter email+password to get back in
   try { await window._auth.signOut(); } catch(e) {
     document.getElementById('app').classList.remove('visible');
@@ -11727,10 +11798,13 @@ function adminSubjectName(id, subjectsList) {
 }
 
 function showAdminPanel() {
+  S.del('los_owner_session');
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').classList.remove('visible');
   document.getElementById('owner-panel').classList.remove('visible');
   document.getElementById('admin-panel').classList.add('visible');
+  document.title = 'LearnOS — Admin Dashboard';
+  try { history.replaceState(null, '', '#admin'); } catch (e) {}
   const chip = document.getElementById('admin-email-chip');
   if (chip) chip.textContent = (window._fbUser && window._fbUser.email) || window._ADMIN_EMAIL || 'chatgpt.new.user32@gmail.com';
   S.set('los_admin_session', true);
@@ -11739,8 +11813,11 @@ function showAdminPanel() {
 
 async function adminLogout() {
   S.del('los_admin_session');
+  clearUserLocalCaches();
   closeAdminStudentModal();
   document.getElementById('admin-panel').classList.remove('visible');
+  document.title = 'LearnOS — Personal Learning System';
+  try { if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   adminState.allStudents = [];
   adminState.selectedStudent = null;
   try {
