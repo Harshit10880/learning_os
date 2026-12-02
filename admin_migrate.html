@@ -2,22 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>LearnOS — Copy t7975344 subjects to master</title>
+<title>LearnOS — Fix t7975344 subjects</title>
 <style>
   body { font-family: monospace; background: #0d1117; color: #c9d1d9; padding: 32px; max-width: 740px; margin: 0 auto; }
   h2 { color: #58a6ff; }
-  pre { background: #161b22; padding: 16px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; max-height: 420px; overflow-y: auto; }
-  button { background: #238636; color: #fff; border: none; padding: 12px 28px; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 16px; }
+  pre { background: #161b22; padding: 16px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; max-height: 480px; overflow-y: auto; }
+  button { background: #238636; color: #fff; border: none; padding: 12px 28px; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 16px; margin-right: 10px; }
   button:disabled { background: #444; cursor: not-allowed; }
   .ok   { color: #3fb950; }
   .err  { color: #f85149; }
   .info { color: #d29922; }
+  .dim  { color: #666; }
 </style>
 </head>
 <body>
-<h2>🛠 LearnOS · Copy t7975344 subjects → master default</h2>
-<p>Signs in as admin, reads every subject from <code>t7975344@gmail.com</code>, and publishes them to <code>shared/master_har_data</code> so all users get them as the default syllabus.</p>
-<button id="btn" onclick="run()">▶ Run migration</button>
+<h2>🛠 LearnOS · Remove seeded subjects from t7975344@gmail.com</h2>
+<p>Signs in as admin, reads the user's subjects, removes the 4 auto-seeded subjects (<code>AI Engineer</code>, <code>Agentic AI</code>, <code>AI Automations &amp; AI Agents</code>, <code>MLOps Engineer</code>), and saves back — keeping only the subjects the user actually created.</p>
+<button id="btn" onclick="run()">▶ Run fix</button>
 <pre id="log">Click the button to start…</pre>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -35,6 +36,14 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const db   = firebase.firestore();
 
+// These are the 4 subjects the app auto-seeds for every user — NOT user-created
+const SEEDED_NAMES = [
+  'AI Engineer',
+  'Agentic AI',
+  'AI Automations & AI Agents',
+  'MLOps Engineer'
+];
+
 function log(msg, cls) {
   const pre = document.getElementById('log');
   const line = document.createElement('div');
@@ -48,92 +57,80 @@ async function run() {
   const btn = document.getElementById('btn');
   btn.disabled = true;
   document.getElementById('log').innerHTML = '';
+
   try {
     // 1. Sign in as admin
-    log('Signing in as admin…', 'info');
+    log('Signing in as admin (investwithsmart40@gmail.com)…', 'info');
     await auth.signInWithEmailAndPassword('investwithsmart40@gmail.com', '505050');
-    log('✔ Signed in as admin', 'ok');
+    log('✔ Signed in', 'ok');
 
-    // 2. Find t7975344@gmail.com UID by scanning users collection
-    log('Scanning users collection for t7975344@gmail.com…', 'info');
+    // 2. Find t7975344@gmail.com UID
+    log('Looking up t7975344@gmail.com in users collection…', 'info');
     const usersSnap = await db.collection('users').get();
     let targetUid = null;
     usersSnap.forEach(doc => {
       const em = (doc.data().email || '').toLowerCase();
-      if (em === 't7975344@gmail.com') {
-        targetUid = doc.id;
-        log('✔ Found user UID: ' + targetUid, 'ok');
-      }
+      if (em === 't7975344@gmail.com') targetUid = doc.id;
     });
 
     if (!targetUid) {
-      // Try auth UID lookup via known pattern — may fail without admin SDK
-      log('⚠ Not found by email field. Trying all docs for matching email in providerData…', 'info');
-      usersSnap.forEach(doc => {
-        const d = doc.data();
-        const em = (d.email || d.providerEmail || '').toLowerCase();
-        if (em.includes('t7975344')) { targetUid = doc.id; log('✔ Found via fuzzy match: ' + doc.id + ' email: ' + em, 'ok'); }
-      });
-    }
-
-    if (!targetUid) {
-      log('✖ Could not find t7975344@gmail.com in Firestore users collection. Make sure the user has logged in at least once so their doc exists.', 'err');
+      log('✖ t7975344@gmail.com not found. Make sure this user has logged in at least once.', 'err');
       btn.disabled = false;
       return;
     }
+    log('✔ Found UID: ' + targetUid, 'ok');
 
-    // 3. Read subjects from that user
-    log('Reading subjects from users/' + targetUid + '/data/subjects…', 'info');
-    const subSnap = await db.collection('users').doc(targetUid).collection('data').doc('subjects').get();
+    // 3. Read current subjects
+    log('Reading subjects…', 'info');
+    const subSnap = await db
+      .collection('users').doc(targetUid)
+      .collection('data').doc('subjects')
+      .get();
+
     if (!subSnap.exists) {
-      log('✖ subjects document does not exist for this user.', 'err');
-      btn.disabled = false;
-      return;
-    }
-    const subjects = JSON.parse(subSnap.data().payload || '[]');
-    log('✔ Loaded ' + subjects.length + ' subjects from t7975344@gmail.com', 'ok');
-
-    if (subjects.length === 0) {
-      log('✖ No subjects found — nothing to publish.', 'err');
+      log('✖ No subjects document found for this user.', 'err');
       btn.disabled = false;
       return;
     }
 
-    // 4. Also read tasks and notes so the master package is complete
-    log('Reading tasks…', 'info');
-    let tasks = [], notes = [];
-    try {
-      const tSnap = await db.collection('users').doc(targetUid).collection('data').doc('tasks').get();
-      tasks = tSnap.exists ? (JSON.parse(tSnap.data().payload || '[]')) : [];
-      log('✔ Loaded ' + tasks.length + ' tasks', 'ok');
-    } catch(e) { log('⚠ Could not read tasks: ' + e.message, 'info'); }
-    try {
-      const nSnap = await db.collection('users').doc(targetUid).collection('data').doc('notes').get();
-      notes = nSnap.exists ? (JSON.parse(nSnap.data().payload || '[]')) : [];
-      log('✔ Loaded ' + notes.length + ' notes', 'ok');
-    } catch(e) { log('⚠ Could not read notes: ' + e.message, 'info'); }
+    const allSubjects = JSON.parse(subSnap.data().payload || '[]');
+    log('✔ Total subjects currently: ' + allSubjects.length, 'ok');
 
-    // 5. Write to shared/master_har_data
-    log('Publishing to shared/master_har_data…', 'info');
-    const masterPayload = {
-      subjects,
-      tasks,
-      notes,
-      updatedAt: new Date().toISOString(),
-      sourceEmail: 't7975344@gmail.com',
-      sourceUid: targetUid
-    };
-    await db.collection('shared').doc('master_har_data').set({
-      payload: JSON.stringify(masterPayload),
-      updatedAt: new Date().toISOString()
-    });
-    log('✔ Published! ' + subjects.length + ' subjects are now the default for all new users.', 'ok');
+    // 4. Split into seeded vs user-created
+    const seeded  = allSubjects.filter(s => SEEDED_NAMES.includes(s.name));
+    const userOwn = allSubjects.filter(s => !SEEDED_NAMES.includes(s.name));
+
+    log('', 'dim');
+    log('--- Seeded subjects to REMOVE (' + seeded.length + ') ---', 'info');
+    seeded.forEach(s => log('  ✖ ' + s.name + ' (' + (s.topics||[]).length + ' topics)', 'err'));
+
+    log('', 'dim');
+    log('--- User-created subjects to KEEP (' + userOwn.length + ') ---', 'info');
+    userOwn.forEach(s => log('  ✔ ' + s.name + ' (' + (s.topics||[]).length + ' topics)', 'ok'));
+
+    if (userOwn.length === 0) {
+      log('', '');
+      log('⚠ No user-created subjects found — nothing would be left after removal. Aborting to be safe.', 'err');
+      btn.disabled = false;
+      return;
+    }
+
+    // 5. Write back only user-created subjects
+    log('', 'dim');
+    log('Writing ' + userOwn.length + ' subject(s) back to Firestore…', 'info');
+    await db
+      .collection('users').doc(targetUid)
+      .collection('data').doc('subjects')
+      .set({ payload: JSON.stringify(userOwn), updatedAt: new Date().toISOString() });
+
+    log('✔ Saved. User now has ' + userOwn.length + ' subject(s).', 'ok');
 
     // 6. Sign out
     await auth.signOut();
-    log('✔ Signed out. Migration complete.', 'ok');
+    log('✔ Signed out.', 'ok');
     log('', '');
-    log('All done! Every new user who clicks "Copy Data" or first opens the app will now get these ' + subjects.length + ' subjects automatically.', 'ok');
+    log('Done! The seeded subjects are removed. The user will see only their own subjects next login.', 'ok');
+
   } catch(e) {
     log('✖ Error: ' + e.message + ' (' + (e.code || '') + ')', 'err');
     console.error(e);
