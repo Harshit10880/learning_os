@@ -2,24 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>LearnOS — Fix t7975344 subjects</title>
+<title>LearnOS — Read t7975344 subjects</title>
 <style>
   body { font-family: monospace; background: #0d1117; color: #c9d1d9; padding: 32px; max-width: 740px; margin: 0 auto; }
   h2 { color: #58a6ff; }
-  pre { background: #161b22; padding: 16px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; max-height: 480px; overflow-y: auto; }
-  button { background: #238636; color: #fff; border: none; padding: 12px 28px; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 16px; margin-right: 10px; }
+  pre { background: #161b22; padding: 16px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; font-size: 0.82rem; max-height: 600px; overflow-y: auto; }
+  button { background: #238636; color: #fff; border: none; padding: 12px 28px; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 16px; }
   button:disabled { background: #444; cursor: not-allowed; }
   .ok   { color: #3fb950; }
   .err  { color: #f85149; }
   .info { color: #d29922; }
-  .dim  { color: #666; }
 </style>
 </head>
 <body>
-<h2>🛠 LearnOS · Remove seeded subjects from t7975344@gmail.com</h2>
-<p>Signs in as admin, reads the user's subjects, removes the 4 auto-seeded subjects (<code>AI Engineer</code>, <code>Agentic AI</code>, <code>AI Automations &amp; AI Agents</code>, <code>MLOps Engineer</code>), and saves back — keeping only the subjects the user actually created.</p>
-<button id="btn" onclick="run()">▶ Run fix</button>
-<pre id="log">Click the button to start…</pre>
+<h2>🔍 List exact subject names for t7975344@gmail.com</h2>
+<p>Read-only — shows the exact name string stored in Firestore for every subject.</p>
+<button id="btn" onclick="run()">▶ Read</button>
+<pre id="log">Click the button…</pre>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -36,19 +35,11 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const db   = firebase.firestore();
 
-// These are the 4 subjects the app auto-seeds for every user — NOT user-created
-const SEEDED_NAMES = [
-  'AI Engineer',
-  'Agentic AI',
-  'AI Automations & AI Agents',
-  'MLOps Engineer'
-];
-
 function log(msg, cls) {
   const pre = document.getElementById('log');
   const line = document.createElement('div');
   if (cls) line.className = cls;
-  line.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  line.textContent = msg;
   pre.appendChild(line);
   pre.scrollTop = pre.scrollHeight;
 }
@@ -57,83 +48,36 @@ async function run() {
   const btn = document.getElementById('btn');
   btn.disabled = true;
   document.getElementById('log').innerHTML = '';
-
   try {
-    // 1. Sign in as admin
-    log('Signing in as admin (investwithsmart40@gmail.com)…', 'info');
+    log('Signing in as admin…', 'info');
     await auth.signInWithEmailAndPassword('investwithsmart40@gmail.com', '505050');
     log('✔ Signed in', 'ok');
 
-    // 2. Find t7975344@gmail.com UID
-    log('Looking up t7975344@gmail.com in users collection…', 'info');
     const usersSnap = await db.collection('users').get();
     let targetUid = null;
     usersSnap.forEach(doc => {
-      const em = (doc.data().email || '').toLowerCase();
-      if (em === 't7975344@gmail.com') targetUid = doc.id;
+      if ((doc.data().email || '').toLowerCase() === 't7975344@gmail.com') targetUid = doc.id;
+    });
+    if (!targetUid) { log('✖ User not found', 'err'); btn.disabled = false; return; }
+    log('✔ UID: ' + targetUid, 'ok');
+
+    const subSnap = await db.collection('users').doc(targetUid).collection('data').doc('subjects').get();
+    if (!subSnap.exists) { log('✖ No subjects doc', 'err'); btn.disabled = false; return; }
+
+    const subjects = JSON.parse(subSnap.data().payload || '[]');
+    log('Total: ' + subjects.length, 'ok');
+    log('──────────────────────────────────────────', '');
+    subjects.forEach((s, i) => {
+      // Show name with explicit char codes so hidden chars are visible
+      const codes = Array.from(s.name).map(c => c.charCodeAt(0)).join(',');
+      log((i+1) + '.  [' + s.name + ']   chars: ' + codes, 'info');
     });
 
-    if (!targetUid) {
-      log('✖ t7975344@gmail.com not found. Make sure this user has logged in at least once.', 'err');
-      btn.disabled = false;
-      return;
-    }
-    log('✔ Found UID: ' + targetUid, 'ok');
-
-    // 3. Read current subjects
-    log('Reading subjects…', 'info');
-    const subSnap = await db
-      .collection('users').doc(targetUid)
-      .collection('data').doc('subjects')
-      .get();
-
-    if (!subSnap.exists) {
-      log('✖ No subjects document found for this user.', 'err');
-      btn.disabled = false;
-      return;
-    }
-
-    const allSubjects = JSON.parse(subSnap.data().payload || '[]');
-    log('✔ Total subjects currently: ' + allSubjects.length, 'ok');
-
-    // 4. Split into seeded vs user-created
-    const seeded  = allSubjects.filter(s => SEEDED_NAMES.includes(s.name));
-    const userOwn = allSubjects.filter(s => !SEEDED_NAMES.includes(s.name));
-
-    log('', 'dim');
-    log('--- Seeded subjects to REMOVE (' + seeded.length + ') ---', 'info');
-    seeded.forEach(s => log('  ✖ ' + s.name + ' (' + (s.topics||[]).length + ' topics)', 'err'));
-
-    log('', 'dim');
-    log('--- User-created subjects to KEEP (' + userOwn.length + ') ---', 'info');
-    userOwn.forEach(s => log('  ✔ ' + s.name + ' (' + (s.topics||[]).length + ' topics)', 'ok'));
-
-    if (userOwn.length === 0) {
-      log('', '');
-      log('⚠ No user-created subjects found — nothing would be left after removal. Aborting to be safe.', 'err');
-      btn.disabled = false;
-      return;
-    }
-
-    // 5. Write back only user-created subjects
-    log('', 'dim');
-    log('Writing ' + userOwn.length + ' subject(s) back to Firestore…', 'info');
-    await db
-      .collection('users').doc(targetUid)
-      .collection('data').doc('subjects')
-      .set({ payload: JSON.stringify(userOwn), updatedAt: new Date().toISOString() });
-
-    log('✔ Saved. User now has ' + userOwn.length + ' subject(s).', 'ok');
-
-    // 6. Sign out
     await auth.signOut();
-    log('✔ Signed out.', 'ok');
     log('', '');
-    log('Done! The seeded subjects are removed. The user will see only their own subjects next login.', 'ok');
-
+    log('Done.', 'ok');
   } catch(e) {
-    log('✖ Error: ' + e.message + ' (' + (e.code || '') + ')', 'err');
-    console.error(e);
+    log('✖ ' + e.message, 'err');
     btn.disabled = false;
   }
 }

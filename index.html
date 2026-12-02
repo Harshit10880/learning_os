@@ -6003,12 +6003,8 @@ async function copyUserDataFromSource(sourceEmail = 'har@gmail.com', targetUid =
       }
     }
 
-    // 4. Fallback: generate seeded syllabus data into masterData if state has data
+    // 4. Fallback: use current state subjects if masterData still empty
     if (!masterData || !masterData.subjects || masterData.subjects.length === 0) {
-      seedAIEngineerSubject();
-      seedAgenticAISubject();
-      seedAIAutoAgentSubject();
-      seedMLOpsEngineerSubject();
       if (state.subjects && state.subjects.length > 0) {
         masterData = {
           subjects: state.subjects,
@@ -8331,10 +8327,6 @@ async function showApp(isRealLogin = false) {
   const app = document.getElementById('app');
   app.classList.add('visible');
   attMonthOffset = 0;
-  seedAIEngineerSubject();
-  seedAgenticAISubject();
-  seedAIAutoAgentSubject();
-  seedMLOpsEngineerSubject();
   removeCollegeSubjects();
 
   // 1. Record today's attendance before initial renders so dashboard & calendars display accurately
