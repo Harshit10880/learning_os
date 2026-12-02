@@ -2490,6 +2490,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 .login-owner summary { cursor: pointer; text-align: center; opacity: 0.7; list-style: none; }
 .login-owner summary::-webkit-details-marker { display: none; }
 .login-owner summary:hover { opacity: 1; }
+.login-admin-box {
+  margin-top: 18px; padding: 12px 14px; border-radius: var(--r-md);
+  border: 1px solid rgba(94, 156, 208, 0.28); background: rgba(94, 156, 208, 0.06);
+}
+.login-admin-box summary {
+  opacity: 1; color: var(--accent3); font-weight: 600; font-size: 0.82rem;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.login-admin-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+  background: rgba(94, 156, 208, 0.16); border: 1px solid rgba(94, 156, 208, 0.35); color: var(--accent3);
+  margin-bottom: 10px;
+}
 .login-account-chip {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 20px;
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg2);
@@ -3524,17 +3538,20 @@ kbd.k {
           <span style="color:rgba(255,255,255,0.55);font-weight:600;">Returning?</span> Pick your account and enter your password — your data syncs from the cloud ☁️
         </div>
 
-        <details class="login-owner" id="login-admin-details">
-          <summary>Admin sign-in</summary>
-          <div class="form-group" style="margin-top:14px;">
-            <label>Admin email</label>
-            <input type="email" id="admin-login-email" placeholder="Admin email" autocomplete="username">
+        <details class="login-owner login-admin-box" id="login-admin-details">
+          <summary>🛡️ Admin Portal Sign-In</summary>
+          <div style="margin-top:12px;">
+            <span class="login-admin-pill">Admin Dashboard Access</span>
           </div>
           <div class="form-group">
-            <label>Password</label>
-            <input type="password" id="admin-login-password" placeholder="Admin password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAdminLogin()">
+            <label>Admin email</label>
+            <input type="email" id="admin-login-email" placeholder="investwithsmart40@gmail.com" autocomplete="username">
           </div>
-          <button class="btn-primary" onclick="doAdminLogin()" id="admin-login-btn">Sign in as Admin</button>
+          <div class="form-group">
+            <label>Admin password</label>
+            <input type="password" id="admin-login-password" placeholder="Enter admin password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAdminLogin()">
+          </div>
+          <button class="btn-primary" onclick="doAdminLogin()" id="admin-login-btn">Sign in to Admin Dashboard</button>
         </details>
 
         <details class="login-owner">
@@ -3553,6 +3570,9 @@ kbd.k {
 
       <!-- STEP 2 — Create / enter app password -->
       <div id="login-step-password" style="display:none;">
+        <div id="login-pw-admin-badge" style="display:none;">
+          <span class="login-admin-pill">🛡️ Admin Account</span>
+        </div>
         <div class="login-sub" id="login-pw-sub">Enter your LearnOS password</div>
 
         <div class="login-account-chip">
@@ -8780,8 +8800,10 @@ async function doGoogleLogin() {
 
 // Step 2 — called by the auth listener once a Google account is chosen
 window._onNeedPassword = (fbUser) => {
+  const emailLower = (fbUser.email || (fbUser.providerData && fbUser.providerData[0] && fbUser.providerData[0].email) || '').toLowerCase();
+  const isAdminAcc = emailLower === (window._ADMIN_EMAIL || 'investwithsmart40@gmail.com');
   const hasPassword = fbUser.providerData.some(p => p.providerId === 'password');
-  window._pwMode = hasPassword ? 'enter' : 'create';
+  window._pwMode = isAdminAcc ? 'admin' : (hasPassword ? 'enter' : 'create');
 
   document.getElementById('app').classList.remove('visible');
   document.getElementById('login-screen').style.display = 'flex';
@@ -8792,15 +8814,31 @@ window._onNeedPassword = (fbUser) => {
   const photo = document.getElementById('login-account-photo');
   if (fbUser.photoURL) photo.src = fbUser.photoURL; else photo.removeAttribute('src');
 
+  const adminBadge = document.getElementById('login-pw-admin-badge');
+  if (adminBadge) adminBadge.style.display = isAdminAcc ? 'block' : 'none';
+
   const creating = window._pwMode === 'create';
-  document.getElementById('login-pw-sub').textContent = creating
-    ? 'Create a LearnOS password — you will enter it every time you sign in'
-    : 'Enter your LearnOS password to continue';
-  document.getElementById('login-pw-field-label').textContent = creating ? 'New password' : 'Password';
-  document.getElementById('login-app-password').autocomplete = creating ? 'new-password' : 'current-password';
-  document.getElementById('login-pw-confirm-group').style.display = creating ? '' : 'none';
-  document.getElementById('login-forgot-link').style.visibility = creating ? 'hidden' : 'visible';
-  document.getElementById('login-pw-btn').textContent = creating ? 'Create password & continue' : 'Continue';
+  if (isAdminAcc) {
+    document.getElementById('login-pw-sub').textContent = 'Admin verification — enter your Admin password to open the Admin Dashboard';
+    document.getElementById('login-pw-label').textContent = 'Admin Portal · Password';
+    document.getElementById('login-pw-field-label').textContent = 'Admin Password';
+    document.getElementById('login-app-password').placeholder = 'Enter admin password';
+    document.getElementById('login-app-password').autocomplete = 'current-password';
+    document.getElementById('login-pw-confirm-group').style.display = 'none';
+    document.getElementById('login-forgot-link').style.visibility = 'hidden';
+    document.getElementById('login-pw-btn').textContent = 'Sign in to Admin Dashboard';
+  } else {
+    document.getElementById('login-pw-sub').textContent = creating
+      ? 'Create a LearnOS password — you will enter it every time you sign in'
+      : 'Enter your LearnOS password to continue';
+    document.getElementById('login-pw-label').textContent = 'Step 2 of 2 · Password';
+    document.getElementById('login-pw-field-label').textContent = creating ? 'New password' : 'Password';
+    document.getElementById('login-app-password').placeholder = 'Min 6 characters';
+    document.getElementById('login-app-password').autocomplete = creating ? 'new-password' : 'current-password';
+    document.getElementById('login-pw-confirm-group').style.display = creating ? '' : 'none';
+    document.getElementById('login-forgot-link').style.visibility = creating ? 'hidden' : 'visible';
+    document.getElementById('login-pw-btn').textContent = creating ? 'Create password & continue' : 'Continue';
+  }
 
   hideAppLoader();
   setTimeout(() => document.getElementById('login-app-password').focus(), 50);
@@ -8816,8 +8854,36 @@ async function submitLoginPassword() {
   errEl.classList.remove('info');
   if (!user) { showLoginStep('google'); return; }
 
+  const emailLower = (user.email || (user.providerData && user.providerData[0] && user.providerData[0].email) || '').toLowerCase();
+  const isAdminAcc = emailLower === (window._ADMIN_EMAIL || 'investwithsmart40@gmail.com');
   const creating = window._pwMode === 'create';
   if (!pass) { errEl.textContent = 'Please enter a password.'; return; }
+
+  if (isAdminAcc) {
+    if (pass !== '505050') {
+      errEl.textContent = 'Incorrect admin password.';
+      return;
+    }
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Opening Admin…';
+    try {
+      const hasPassword = user.providerData.some(p => p.providerId === 'password');
+      if (!hasPassword) {
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, pass);
+        await user.linkWithCredential(cred).catch(() => {});
+      }
+    } catch (e) {}
+    try { localStorage.setItem('los_pw_ok', user.uid); localStorage.setItem('los_pw_day', window._todayKey()); } catch (e) {}
+    fbSaveUserMeta({ email: user.email, displayName: 'Admin', role: 'admin' }).catch(() => {});
+    btn.disabled = false;
+    btn.textContent = label;
+    window._realLogin = true;
+    setLoaderStatus('Opening Admin Dashboard…');
+    window._onFirebaseLogin(user);
+    return;
+  }
+
   if (creating && pass.length < 6) { errEl.textContent = friendlyAuthError('auth/weak-password'); return; }
   if (creating && pass !== pass2) { errEl.textContent = 'Passwords do not match.'; return; }
 
@@ -8841,12 +8907,10 @@ async function submitLoginPassword() {
   try { localStorage.setItem('los_pw_ok', user.uid); localStorage.setItem('los_pw_day', window._todayKey()); } catch (e) {}
 
   // Keep email/name in the user doc (friend search + owner/admin panel rely on them)
-  const isAdminAcc = (user.email || '').toLowerCase() === (window._ADMIN_EMAIL || 'investwithsmart40@gmail.com');
   const meta = { email: user.email };
-  if (isAdminAcc) meta.role = 'admin';
   try {
     const snap = await window._db.collection('users').doc(user.uid).get();
-    if (!snap.exists) Object.assign(meta, { displayName: isAdminAcc ? 'Admin' : (user.displayName || user.email.split('@')[0]), role: isAdminAcc ? 'admin' : 'student', createdAt: new Date().toISOString() });
+    if (!snap.exists) Object.assign(meta, { displayName: user.displayName || user.email.split('@')[0], role: 'student', createdAt: new Date().toISOString() });
   } catch (e) {}
   fbSaveUserMeta(meta).catch(() => {});
 
@@ -8934,7 +8998,7 @@ async function doAdminLogin() {
     expectedPass: '505050',
     roleLabel: 'Admin',
     btn,
-    defaultBtnText: 'Sign in as Admin',
+    defaultBtnText: 'Sign in to Admin Dashboard',
     errEl
   });
 }
