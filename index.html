@@ -11872,6 +11872,13 @@ function showAdminPanel() {
   const chip = document.getElementById('admin-email-chip');
   if (chip) chip.textContent = (window._fbUser && window._fbUser.email) || window._ADMIN_EMAIL || 'investwithsmart40@gmail.com';
   S.set('los_admin_session', true);
+  if (window._db && window._fbUid) {
+    fbSaveUserMeta({
+      email: (window._fbUser && window._fbUser.email) || window._ADMIN_EMAIL || 'investwithsmart40@gmail.com',
+      displayName: 'Admin',
+      role: 'admin'
+    }).catch(() => {});
+  }
   refreshAdminDashboard();
 }
 
